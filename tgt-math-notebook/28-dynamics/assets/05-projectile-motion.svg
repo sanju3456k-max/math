@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 250" width="440" height="250">
+  <text x="220" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Projectile Motion (u, α)</text>
+
+  <!-- Axes -->
+  <line x1="42" y1="192" x2="404" y2="192" stroke="#64748b" stroke-width="2"/>
+  <polygon points="410,192 402,188 402,196" fill="#64748b"/>
+  <text x="415" y="196" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11" font-weight="700">x</text>
+
+  <line x1="60" y1="192" x2="60" y2="44" stroke="#64748b" stroke-width="1.8"/>
+  <polygon points="60,38 56,46 64,46" fill="#64748b"/>
+  <text x="54" y="42" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="end">y</text>
+  <text x="52" y="206" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="end">O</text>
+
+  <!-- Parabolic Path: vertex at y = (192 + 44)/2 = 118, x = 220 -->
+  <path d="M 60,192 Q 220,44 380,192" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+
+  <!-- Exact tangent launch vector u: slope = (44-192)/(220-60) = -148/160 = -0.925 -->
+  <!-- At dx = 68 -> dy = -62.9 -> tip (128, 129) -->
+  <line x1="60" y1="192" x2="124" y2="133" stroke="#fbbf24" stroke-width="2.4"/>
+  <polygon points="129,128 120,131 125,137" fill="#fbbf24"/>
+  <text x="90" y="148" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">u</text>
+
+  <!-- Initial components u cos α and u sin α -->
+  <line x1="60" y1="192" x2="124" y2="192" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="3 3"/>
+  <text x="95" y="206" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="10" font-weight="600" text-anchor="middle">u cos α</text>
+  <text x="66" y="132" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="10" font-weight="600">u sin α</text>
+  <line x1="60" y1="128" x2="129" y2="128" stroke="#475569" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="129" y1="128" x2="129" y2="192" stroke="#475569" stroke-width="1" stroke-dasharray="3 3"/>
+
+  <!-- Launch angle α -->
+  <path d="M 94,192 A 34,34 0 0,0 85,169" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+  <text x="101" y="183" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11" font-weight="700">α</text>
+
+  <!-- Max Height H at peak (220, 118) -->
+  <line x1="220" y1="118" x2="220" y2="192" stroke="#34d399" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <circle cx="220" cy="118" r="4" fill="#34d399"/>
+  <text x="228" y="160" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">H = u²sin²α / 2g</text>
+
+  <!-- Velocity at top -->
+  <line x1="220" y1="118" x2="282" y2="118" stroke="#a855f7" stroke-width="2.2"/>
+  <polygon points="288,118 280,114 280,122" fill="#a855f7"/>
+  <text x="254" y="106" fill="#d8b4fe" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">v_top = u cos α</text>
+
+  <!-- Range dimension bar -->
+  <line x1="60" y1="222" x2="380" y2="222" stroke="#38bdf8" stroke-width="1.6"/>
+  <polygon points="60,222 68,218 68,226" fill="#38bdf8"/>
+  <polygon points="380,222 372,218 372,226" fill="#38bdf8"/>
+  <line x1="380" y1="192" x2="380" y2="226" stroke="#475569" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="220" y="240" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Range R = u² sin(2α) / g</text>
+</svg>

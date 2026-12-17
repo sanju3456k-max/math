@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" width="420" height="220">
+  <text x="210" y="22" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Kinematic Calculus Ladder</text>
+
+  <!-- Boxes -->
+  <rect x="135" y="40" width="150" height="36" rx="8" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="2"/>
+  <text x="210" y="63" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" text-anchor="middle">Displacement (x / s)</text>
+
+  <rect x="135" y="102" width="150" height="36" rx="8" fill="#a855f7" fill-opacity="0.18" stroke="#a855f7" stroke-width="2"/>
+  <text x="210" y="125" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" text-anchor="middle">Velocity (v)</text>
+
+  <rect x="135" y="164" width="150" height="36" rx="8" fill="#34d399" fill-opacity="0.18" stroke="#34d399" stroke-width="2"/>
+  <text x="210" y="187" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" text-anchor="middle">Acceleration (a / f)</text>
+
+  <!-- Down arrows (d/dt) -->
+  <line x1="175" y1="76" x2="175" y2="96" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="175,102 171,94 179,94" fill="#fbbf24"/>
+  <text x="125" y="93" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="end">d/dt (Slope)</text>
+
+  <line x1="175" y1="138" x2="175" y2="158" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="175,164 171,156 179,156" fill="#fbbf24"/>
+  <text x="125" y="155" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="end">d/dt (or v dv/dx)</text>
+
+  <!-- Up arrows (∫ dt) -->
+  <line x1="245" y1="102" x2="245" y2="82" stroke="#34d399" stroke-width="2"/>
+  <polygon points="245,76 241,84 249,84" fill="#34d399"/>
+  <text x="295" y="93" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">∫ dt (Area)</text>
+
+  <line x1="245" y1="164" x2="245" y2="144" stroke="#34d399" stroke-width="2"/>
+  <polygon points="245,138 241,146 249,146" fill="#34d399"/>
+  <text x="295" y="155" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">∫ dt (Area)</text>
+</svg>

@@ -1,0 +1,4380 @@
+{
+  "generatedAt": "2026-12-17T19:25:07.372Z",
+  "totalChapters": 28,
+  "chapters": [
+    {
+      "id": "01",
+      "folder": "01-sets-and-relations",
+      "title": "Sets And Relations",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "01-sets-and-relations/00-chapter-flash-table.md",
+          "title": "Chapter 01: Sets & Relations — Compact Revision Sheet",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-sets-and-venn-diagrams.md",
+          "relPath": "01-sets-and-relations/01-sets-and-venn-diagrams.md",
+          "title": "01 — Sets, Operations & Venn Diagrams",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Subsets & Power Set"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: Number of Elements in Power Set of Power Set `#10sec` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Venn Diagrams & Cardinality"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 2: 3-Set Survey / \"At Least One\" & \"Exactly Two\" `#high-yield` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Value-Substitution for Set Identities `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Max/Min Intersection Bound `#10sec`"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Set Representations, Types & Identities"
+            },
+            {
+              "level": 3,
+              "text": "A. Representations & Types of Sets"
+            },
+            {
+              "level": 3,
+              "text": "B. Subset Counts & Cardinality Bounds ($n(A) = n$)"
+            },
+            {
+              "level": 3,
+              "text": "C. Quick Identities & Containment"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Quadrilateral & Triangle Subset Mnemonics `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "02-relations-and-types.md",
+          "relPath": "01-sets-and-relations/02-relations-and-types.md",
+          "title": "02 — Cartesian Product, Relations & Types",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "2.1 Counting Relations"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: Counting Reflexive, Symmetric & Equivalence Relations `#high-yield` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "2.2 Checking Reflexive, Symmetric, Transitive"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 2: Counter-Example Check on Infinite Sets ($\\mathbb{Z}, \\mathbb{R}$) `#trap` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Diagonal vs. Off-Diagonal Matrix Count `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Quick Transitivity Trap Check `#trap`"
+            },
+            {
+              "level": 2,
+              "text": "2.3 Cartesian Product & Relation Operations"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Closure of Relations ($R \\cap S$, $R \\cup S$, $R^{-1}$) `#high-yield` `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 4: Least & Greatest Equivalence Relations `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "03-point-set-topology-and-countability.md",
+          "relPath": "01-sets-and-relations/03-point-set-topology-and-countability.md",
+          "title": "03 — Countability, Supremum/Infimum & Point-Set Topology",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "3.1 Intervals, Countable & Uncountable Sets"
+            },
+            {
+              "level": 2,
+              "text": "3.2 Supremum, Infimum & Point-Set Topology in $\\mathbb{R}$"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Cardinality & Compactness 5-Second Check `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "100-ok.md",
+          "relPath": "01-sets-and-relations/100-ok.md",
+          "title": "100 — ok",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Shortcut Name `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "100-real-analysis.md",
+          "relPath": "01-sets-and-relations/100-real-analysis.md",
+          "title": "Module 1: Set Cardinality & Countability",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. The Big Picture & Exam Scope"
+            },
+            {
+              "level": 2,
+              "text": "2. Fundamental Definitions"
+            },
+            {
+              "level": 2,
+              "text": "3. Key Theorems & Algebraic Rules"
+            },
+            {
+              "level": 3,
+              "text": "A. Mapping & Injection Rules"
+            },
+            {
+              "level": 3,
+              "text": "B. Subsets, Supersets & Infinite Sets"
+            },
+            {
+              "level": 3,
+              "text": "C. Set Operations (Union, Difference, Product)"
+            },
+            {
+              "level": 2,
+              "text": "4. Benchmark Sets & Function Spaces"
+            },
+            {
+              "level": 3,
+              "text": "Standard Number & Interval Sets"
+            },
+            {
+              "level": 3,
+              "text": "Function Spaces"
+            },
+            {
+              "level": 3,
+              "text": "Subsets & Polynomials"
+            },
+            {
+              "level": 2,
+              "text": "5. Exam Shortcuts & Key Insights"
+            },
+            {
+              "level": 2,
+              "text": "6. Common Pitfalls to Avoid"
+            },
+            {
+              "level": 2,
+              "text": "7. Quick-Reference Revision Matrix"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "01-sets-and-relations/99-question-bank.md",
+          "title": "01 — Sets And Relations : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-venn-3-sets.svg",
+          "url": "/notebook-assets/01-sets-and-relations/assets/01-venn-3-sets.svg"
+        },
+        {
+          "name": "02-quadrilateral-hierarchy.svg",
+          "url": "/notebook-assets/01-sets-and-relations/assets/02-quadrilateral-hierarchy.svg"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "folder": "02-matrices-and-determinants",
+      "title": "Matrices And Determinants",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "02-matrices-and-determinants/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-matrices-determinants-and-eigenvalues.md",
+          "relPath": "02-matrices-and-determinants/01-matrices-determinants-and-eigenvalues.md",
+          "title": "01 — Matrices, Determinants & Eigenvalues",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Types of Matrices & Basic Operations"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Transpose, Symmetric & Skew-Symmetric Matrices"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Matrix Multiplication, Non-Commutativity & Zero Divisors"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Elementary Operations & Invertible Matrices"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Determinants (up to $3 \\times 3$), Minors, Cofactors & Area of Triangle"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Adjoint, Inverse & Systems of Linear Equations"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Eigenvalues, Eigenvectors & Cayley-Hamilton Theorem"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: 5-Second $3 \\times 3$ Adjoint & Inverse Check"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Finding Eigenvalues of $2 \\times 2$ Matrix Mentally"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Cayley-Hamilton to Find $A^{-1}$ Instantly"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "02-matrices-and-determinants/99-question-bank.md",
+          "title": "02 — Matrices And Determinants : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "03",
+      "folder": "03-complex-numbers-and-quadratics",
+      "title": "Complex Numbers And Quadratics",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "03-complex-numbers-and-quadratics/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-complex-numbers-quadratics-and-functions.md",
+          "relPath": "03-complex-numbers-and-quadratics/01-complex-numbers-quadratics-and-functions.md",
+          "title": "01 — Complex Numbers, Quadratics & Elementary Functions",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Algebraic Properties of Complex Numbers"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Argand Plane, Polar Form & Euler's Formula"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Square Root of a Complex Number & Cube Roots of Unity"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Fundamental Theorem of Algebra & Quadratic Equations in $\\mathbb{C}$"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Power Series, Exponential, Trigonometric & Hyperbolic Functions"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Instant Square Root of $a + ib$ Without Algebra"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Powers of $\\frac{1+i}{1-i}$ and $\\frac{1-i}{1+i}$"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Evaluating Expressions with $\\omega$ (Cube Root of Unity)"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "03-complex-numbers-and-quadratics/99-question-bank.md",
+          "title": "03 — Complex Numbers And Quadratics : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-argand-polar-plane.svg",
+          "url": "/notebook-assets/03-complex-numbers-and-quadratics/assets/01-argand-polar-plane.svg"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "folder": "04-sequence-and-series",
+      "title": "Sequence And Series",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "04-sequence-and-series/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-progressions-and-convergence.md",
+          "relPath": "04-sequence-and-series/01-progressions-and-convergence.md",
+          "title": "01 — Progressions, Series & Uniform Convergence",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Arithmetic Progression (AP) & Arithmetic Mean (AM)"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Geometric Progression (GP), GM & Infinite GP"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Arithmetico-Geometric Progression (AGP) & AM–GM Inequality"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Special Series Sums ($\\sum n, \\sum n^2, \\sum n^3$)"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Convergence of Infinite Series"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Sequences & Series of Functions and Uniform Convergence"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Instant $T_n$ and $d$ from $S_n$ of an AP"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Finding Minimum of $a x^p + \\frac{b}{x^q}$ via Weighted AM–GM"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Quick Check for Uniform Convergence of $f_n(x)$"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "04-sequence-and-series/99-question-bank.md",
+          "title": "04 — Sequence And Series : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "05",
+      "folder": "05-permutations-and-combinations",
+      "title": "Permutations And Combinations",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "05-permutations-and-combinations/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-stars-bars-and-multinomial-master.md",
+          "relPath": "05-permutations-and-combinations/01-stars-bars-and-multinomial-master.md",
+          "title": "01 — Stars & Bars & Multinomial Master Table (20 Categories)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.0 Visual Intuition & 3-Second Decision Map"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Block 1: Core Equations & Basic Allocations (Categories 1–4)"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Block 2: Demands, Custom Allocations & Receiver Restrictions (Categories 5–10)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Block 3: Multi-Variety Selections, Inequalities & Sequences (Categories 11–17)"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Block 4: Multinomial Expansions & Exponent Counting (Categories 18–20)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: One-Line Stars & Bars Framework `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Upper-Bound Violation Subtraction (`x_A <= k`) `#trap` `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "02-counting-permutations-combinations-pigeonhole.md",
+          "relPath": "05-permutations-and-combinations/02-counting-permutations-combinations-pigeonhole.md",
+          "title": "02 — Counting Principles, Permutations, Combinations & Pigeonhole",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "2.1 Fundamental Counting, Permutations & Combinations"
+            },
+            {
+              "level": 2,
+              "text": "2.2 Pigeonhole Principle & Inclusion-Exclusion"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Gap & String (Tie) Method `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Derangement Memory Sequence (`#10sec`)"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "05-permutations-and-combinations/99-question-bank.md",
+          "title": "05 — Permutations And Combinations : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-stars-and-bars-visual.svg",
+          "url": "/notebook-assets/05-permutations-and-combinations/assets/01-stars-and-bars-visual.svg"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "folder": "06-binomial-theorem",
+      "title": "Binomial Theorem",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "06-binomial-theorem/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-binomial-and-real-compactness.md",
+          "relPath": "06-binomial-theorem/01-binomial-and-real-compactness.md",
+          "title": "01 — Binomial Theorem & Real Compactness",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Binomial Theorem for Positive Integral Indices"
+            },
+            {
+              "level": 2,
+              "text": "1.2 General Term, Middle Term & Binomial Identities"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Bolzano-Weierstrass Theorem (Real Analysis)"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Heine-Borel Theorem (Compactness in $\\mathbb{R}^n$)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: 5-Second \"Term Independent of $x$\" Formula"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Sum of Coefficients of Any Polynomial Expansion"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Instant Remainder via Binomial Split"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "06-binomial-theorem/99-question-bank.md",
+          "title": "06 — Binomial Theorem : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "07",
+      "folder": "07-linear-inequalities",
+      "title": "Linear Inequalities",
+      "tags": [
+        "#high-yield",
+        "#10sec",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "07-linear-inequalities/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-inequalities-and-sign-schemes.md",
+          "relPath": "07-linear-inequalities/01-inequalities-and-sign-schemes.md",
+          "title": "01 — Linear Inequalities, Sign Schemes & Graphical Solutions",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Algebraic Solutions in One Variable & Number Line"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Wavy-Curve Method (Sign Scheme)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Graphical Solutions of Linear Inequalities in Two Variables"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Never Cross-Multiply an Inequality with $x$ in Denominator"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Instant $|ax + b| \\le c$ & $|ax + b| \\ge c$"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Quick Check for Isolated Points in $\\ge 0$ / $\\le 0$"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "07-linear-inequalities/99-question-bank.md",
+          "title": "07 — Linear Inequalities : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-number-line-intervals.svg",
+          "url": "/notebook-assets/07-linear-inequalities/assets/01-number-line-intervals.svg"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "folder": "08-trigonometric-functions",
+      "title": "Trigonometric Functions",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "08-trigonometric-functions/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-trig-identities-graphs-and-equations.md",
+          "relPath": "08-trigonometric-functions/01-trig-identities-graphs-and-equations.md",
+          "title": "Trigonometric Identities, Graphs & General Equations",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Angles, Radians & Degrees"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Unit Circle, Pythagorean Identities & ASTC Signs"
+            },
+            {
+              "level": 3,
+              "text": "Signs in Quadrants (ASTC: \"Add Sugar To Coffee\")"
+            },
+            {
+              "level": 3,
+              "text": "Negative Angles (Even / Odd Symmetry)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Domain, Range, Period & Graphs of Trigonometric Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Compound, Multiple ($2x, 3x$) & Transformation Identities"
+            },
+            {
+              "level": 3,
+              "text": "Sum & Difference Formulas ($\\sin(x\\pm y), \\cos(x\\pm y), \\tan(x\\pm y)$)"
+            },
+            {
+              "level": 3,
+              "text": "Double-Angle ($2x$) & Half-Angle Formulas"
+            },
+            {
+              "level": 3,
+              "text": "Triple-Angle ($3x$) Formulas"
+            },
+            {
+              "level": 3,
+              "text": "Sum-to-Product & Product-to-Sum"
+            },
+            {
+              "level": 2,
+              "text": "1.5 General Solutions of Trigonometric Equations"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: General Solution of $a\\cos\\theta + b\\sin\\theta = c$ `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Product of Cosines / Sines in GP `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: $\\tan A + \\tan B + \\tan C$ in a Triangle `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Instant $\\sec\\theta + \\tan\\theta$ Pair `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "08-trigonometric-functions/99-question-bank.md",
+          "title": "08 — Trigonometric Functions : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-unit-circle-astc.svg",
+          "url": "/notebook-assets/08-trigonometric-functions/assets/01-unit-circle-astc.svg"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "folder": "09-straight-lines",
+      "title": "Straight Lines",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "09-straight-lines/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-lines-forms-and-distances.md",
+          "relPath": "09-straight-lines/01-lines-forms-and-distances.md",
+          "title": "Straight Lines: Forms, Families & Distances",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Shifting of Origin (Translation of Axes)"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Slope & Angle Between Two Lines"
+            },
+            {
+              "level": 3,
+              "text": "Angle Between Two Lines"
+            },
+            {
+              "level": 2,
+              "text": "1.3 All Forms of the Equation of a Line"
+            },
+            {
+              "level": 3,
+              "text": "Converting General Form $Ax + By + C = 0$ to Normal Form"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Family of Lines Through Intersection"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Distance of a Point from a Line & Between Parallel Lines"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: Foot of Perpendicular & Image of a Point `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Instant Parallel & Perpendicular Line `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Area of Parallelogram / Rhombus Formed by 4 Lines `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "09-straight-lines/99-question-bank.md",
+          "title": "09 — Straight Lines : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "10",
+      "folder": "10-conic-sections",
+      "title": "Conic Sections",
+      "tags": [
+        "#high-yield",
+        "#10sec",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "10-conic-sections/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-circles-parabola-ellipse-hyperbola.md",
+          "relPath": "10-conic-sections/01-circles-parabola-ellipse-hyperbola.md",
+          "title": "Conic Sections: Circles, Parabola, Ellipse & Hyperbola",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Sections of a Cone & Degenerate Cases"
+            },
+            {
+              "level": 3,
+              "text": "Non-Degenerate Conics (Plane does NOT pass through vertex)"
+            },
+            {
+              "level": 3,
+              "text": "Degenerate Conics (Plane passes through vertex)"
+            },
+            {
+              "level": 3,
+              "text": "Algebraic Classification of $ax^2 + 2hxy + by^2 + 2gx + 2fy + c = 0$"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Circle"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Parabola ($e = 1$)"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Ellipse ($0 < e < 1$)"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Hyperbola ($e > 1$)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Eccentricity of Conjugate Hyperbolas `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Latus Rectum of Shifted Parabola $y = Ax^2 + Bx + C$ `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "10-conic-sections/99-question-bank.md",
+          "title": "10 — Conic Sections : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-conic-sections-overview.svg",
+          "url": "/notebook-assets/10-conic-sections/assets/01-conic-sections-overview.svg"
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "folder": "11-three-dimensional-geometry",
+      "title": "Three Dimensional Geometry",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "11-three-dimensional-geometry/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-lines-planes-and-distances-3d.md",
+          "relPath": "11-three-dimensional-geometry/01-lines-planes-and-distances-3d.md",
+          "title": "3D Geometry: Lines, Planes & Distances",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 3D Coordinate Axes, Planes, Distance & Section Formula"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Direction Cosines (DCs) & Direction Ratios (DRs)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Equations of a Line in Space"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Coplanar & Skew Lines, Shortest Distance"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Equations of a Plane"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Angles & Distances in 3D"
+            },
+            {
+              "level": 3,
+              "text": "Angles"
+            },
+            {
+              "level": 3,
+              "text": "Distance of a Point from a Plane & Parallel Planes"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Ratio in Which Coordinate Planes Divide Segment $AB$ `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Foot of $\\perp$ & Image of a Point in a Plane `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "11-three-dimensional-geometry/99-question-bank.md",
+          "title": "11 — Three Dimensional Geometry : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-3d-skew-lines-plane.svg",
+          "url": "/notebook-assets/11-three-dimensional-geometry/assets/01-3d-skew-lines-plane.svg"
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "folder": "12-limits-and-derivatives",
+      "title": "Limits And Derivatives",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#mock",
+        "#pyq",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "12-limits-and-derivatives/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-limits-limsup-and-derivatives.md",
+          "relPath": "12-limits-and-derivatives/01-limits-limsup-and-derivatives.md",
+          "title": "Limits, $\\limsup$/$\\liminf$, and Derivatives",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Intuitive Idea of a Limit & Existence"
+            },
+            {
+              "level": 3,
+              "text": "Standard Limits Reference"
+            },
+            {
+              "level": 3,
+              "text": "7 Indeterminate Forms"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Limit Superior ($\\limsup$) and Limit Inferior ($\\liminf$)"
+            },
+            {
+              "level": 3,
+              "text": "Key Properties of $\\limsup$ and $\\liminf$"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Derivative as Rate of Change & Slope of Tangent"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Algebra of Derivatives (Sum, Difference, Product, Quotient Rules)"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Derivatives of Polynomial & Trigonometric Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Mean Value Theorem (Lagrange's MVT)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: $1^\\infty$ Exponential Shortcut `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Series Expansion for Fast $0/0$ Limits `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: $\\limsup$ / $\\liminf$ of Periodic + Vanishing Sequences `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "12-limits-and-derivatives/99-question-bank.md",
+          "title": "12 — Limits And Derivatives : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "13",
+      "folder": "13-continuity-and-differentiability",
+      "title": "Continuity And Differentiability",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#trap",
+        "#mock",
+        "#pyq",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "13-continuity-and-differentiability/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-continuity-differentiability-and-mvt.md",
+          "relPath": "13-continuity-and-differentiability/01-continuity-differentiability-and-mvt.md",
+          "title": "Continuity, Differentiability & Mean Value Theorems",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Continuity & Types of Discontinuity"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Uniform Continuity"
+            },
+            {
+              "level": 3,
+              "text": "Quick Tests for Uniform Continuity"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Differentiability & Chain Rule"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Derivatives of Inverse Trigonometric Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Implicit Differentiation, $\\log_e x$, $e^x$, and Logarithmic Differentiation"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Parametric Forms & Second-Order Derivatives"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Rolle's Theorem & Lagrange's Mean Value Theorem"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Power-Tower / Variable-Power Derivative Shortcut `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Implicit Derivative via Partial Derivatives `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Infinite Nested Radicals / Exponents `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "13-continuity-and-differentiability/99-question-bank.md",
+          "title": "13 — Continuity And Differentiability : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-rolles-and-lagrange-mvt.svg",
+          "url": "/notebook-assets/13-continuity-and-differentiability/assets/01-rolles-and-lagrange-mvt.svg"
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "folder": "14-applications-of-derivatives",
+      "title": "Applications Of Derivatives",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#mock",
+        "#pyq",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "14-applications-of-derivatives/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-rate-tangents-and-extrema.md",
+          "relPath": "14-applications-of-derivatives/01-rate-tangents-and-extrema.md",
+          "title": "Applications of Derivatives: Rates, Tangents & Extrema",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Rate of Change of Quantities"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Increasing & Decreasing Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Tangents, Normals & Angle of Intersection"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Linear Approximation & Differentials"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Maxima & Minima (First & Second Derivative Tests)"
+            },
+            {
+              "level": 3,
+              "text": "1. First Derivative Test (Works even if $f''$ doesn't exist)"
+            },
+            {
+              "level": 3,
+              "text": "2. Second Derivative Test (Fastest for smooth functions)"
+            },
+            {
+              "level": 3,
+              "text": "3. Absolute (Global) Extrema on Closed Interval $[a, b]$"
+            },
+            {
+              "level": 3,
+              "text": "4. Classic Applied Optimization Results (Memorize for MCQs!)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: $x^{1/x}$ Maximum & Inequality Comparison `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Tangent to $x^m y^n = c$ at $(x_0, y_0)$ `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Percentage Error in Power Formulas `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "14-applications-of-derivatives/99-question-bank.md",
+          "title": "14 — Applications Of Derivatives : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "15",
+      "folder": "15-integrals-and-applications",
+      "title": "Integrals And Applications",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#mock",
+        "#pyq",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "15-integrals-and-applications/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-indefinite-definite-and-multiple-integrals.md",
+          "relPath": "15-integrals-and-applications/01-indefinite-definite-and-multiple-integrals.md",
+          "title": "Indefinite, Definite & Multiple Integrals with Applications",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Standard Indefinite Integrals & Integration by Substitution"
+            },
+            {
+              "level": 3,
+              "text": "Core Standard Forms"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Integration by Partial Fractions & By Parts"
+            },
+            {
+              "level": 3,
+              "text": "Partial Fractions (for proper rational $\\frac{P(x)}{Q(x)}$, $\\deg P < \\deg Q$)"
+            },
+            {
+              "level": 3,
+              "text": "Integration by Parts (ILATE Rule)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Definite Integral as Limit of a Sum & Fundamental Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Properties of Definite Integrals"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Double & Triple Integrals, Change of Order & Jacobian"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Applications: Area, Volume, Centre of Gravity & Moments of Inertia"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: King's Property $\\frac{b-a}{2}$ Pattern `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Wallis's Formula for $\\int_0^{\\pi/2} \\sin^m x \\cos^n x\\,dx$ `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Tabular Integration by Parts (DI Method) `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "15-integrals-and-applications/99-question-bank.md",
+          "title": "15 — Integrals And Applications : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "16",
+      "folder": "16-multivariable-calculus",
+      "title": "Multivariable Calculus",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#mock",
+        "#pyq",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "16-multivariable-calculus/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-partial-derivatives-euler-and-taylor.md",
+          "relPath": "16-multivariable-calculus/01-partial-derivatives-euler-and-taylor.md",
+          "title": "Multivariable Calculus: Partial Derivatives, Euler & Taylor Theorems",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Limit & Continuity of Functions of Two Variables"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Partial Differentiation & Change of Variables"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Differentiability in 2 Variables & Schwarz's / Young's Theorems"
+            },
+            {
+              "level": 3,
+              "text": "Mixed Partial Derivatives: Schwarz's vs Young's Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Inverse & Implicit Function Theorems"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Euler's Theorem on Homogeneous Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Taylor's Theorem for 2 Variables"
+            },
+            {
+              "level": 3,
+              "text": "Local Extrema in 2 Variables ($r = f_{xx}, s = f_{xy}, t = f_{yy}$ at $f_x = f_y = 0$)"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Jacobians & Properties"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Degree-Counting for Euler's Theorem `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Quick Path-Failure Test for 2-Variable Limits `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Jacobian of Roots of a Polynomial `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "16-multivariable-calculus/99-question-bank.md",
+          "title": "16 — Multivariable Calculus : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "17",
+      "folder": "17-differential-equations",
+      "title": "Differential Equations",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#calculus",
+        "#mock",
+        "#pyq",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "17-differential-equations/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-odes-clairaut-and-series-solutions.md",
+          "relPath": "17-differential-equations/01-odes-clairaut-and-series-solutions.md",
+          "title": "Ordinary Differential Equations, Clairaut's Form & Series Solutions",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#calculus",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Exact Differential Equations & Integrating Factors"
+            },
+            {
+              "level": 3,
+              "text": "Standard Integrating Factors (IF) When $\\frac{\\partial M}{\\partial y} \\ne \\frac{\\partial N}{\\partial x}$"
+            },
+            {
+              "level": 2,
+              "text": "1.2 First-Order Higher-Degree Equations (Solvable for $p, y, x$)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Clairaut's Form, Singular Solutions & Geometric Meaning"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Orthogonal Trajectories"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Linear DEs with Constant & Variable Coefficients"
+            },
+            {
+              "level": 3,
+              "text": "A. Constant Coefficients: $f(D)y = Q(x)$ ($D = \\frac{d}{dx}$)"
+            },
+            {
+              "level": 3,
+              "text": "B. Variable Coefficients: Cauchy-Euler & Legendre Linear DEs"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Variation of Parameters & Reduction of Order"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Power Series Solutions, Bessel & Legendre Equations"
+            },
+            {
+              "level": 3,
+              "text": "Legendre's & Bessel's Equations (High-Yield Exam Summary)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Instant 1st-Solution Finder for $y'' + Py' + Qy = 0$ `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Clairaut's Singular Solution in 10 Seconds `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Legendre Polynomial Quick Values `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "17-differential-equations/99-question-bank.md",
+          "title": "17 — Differential Equations : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "18",
+      "folder": "18-vectors",
+      "title": "Vectors",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "18-vectors/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-vectors-dot-cross-and-stp.md",
+          "relPath": "18-vectors/01-vectors-dot-cross-and-stp.md",
+          "title": "Vectors: Dot Product, Cross Product & Scalar Triple Product",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Scalars, Vectors, Magnitude, DCs & Types of Vectors"
+            },
+            {
+              "level": 3,
+              "text": "Types of Vectors"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Position Vector & Section Formula"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Dot (Scalar) Product & Projection"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Cross (Vector) Product"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Scalar Triple Product (STP) & Coplanarity"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Standard STP Identities `[a+b b+c c+a]` & `[a×b b×c c×a]` `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: $|\\vec{a}+\\vec{b}+\\vec{c}|^2$ Expansion for Unit Vectors `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "18-vectors/99-question-bank.md",
+          "title": "18 — Vectors : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "19",
+      "folder": "19-vector-spaces-and-linear-algebra",
+      "title": "Vector Spaces And Linear Algebra",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "19-vector-spaces-and-linear-algebra/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-vector-spaces-and-linear-transformations.md",
+          "relPath": "19-vector-spaces-and-linear-algebra/01-vector-spaces-and-linear-transformations.md",
+          "title": "01 — Vector Spaces & Linear Transformations",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Vector Spaces & Subspaces"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Linear Dependence, Independence, Basis & Dimension"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Linear Transformations & Their Algebra"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Rank-Nullity Theorem"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: 3-Second Subspace Test for Solution Sets"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Dimension of Solution Space of Homogeneous Equations"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Counting Linearly Independent Vectors via Row Echelon Form"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "19-vector-spaces-and-linear-algebra/99-question-bank.md",
+          "title": "19 — Vector Spaces And Linear Algebra : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "20",
+      "folder": "20-number-theory",
+      "title": "Number Theory",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "20-number-theory/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-divisibility-congruences-and-crt.md",
+          "relPath": "20-number-theory/01-divisibility-congruences-and-crt.md",
+          "title": "01 — Divisibility, Congruences & Chinese Remainder Theorem",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Division Algorithm, GCD, LCM & Euclidean Algorithm"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Primes & Fundamental Theorem of Arithmetic"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Basic & Linear Congruences"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Chinese Remainder Theorem (CRT)"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Euler's $\\phi$-Function, Fermat/Euler/Wilson & Primitive Roots"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Special Divisibility Tests (Base 10)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Last Digit / Last Two Digits via Euler's Theorem"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: 10-Second 2-Equation CRT Without Formula"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Instant $\\phi(n)$ Calculation"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "20-number-theory/99-question-bank.md",
+          "title": "20 — Number Theory : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "21",
+      "folder": "21-abstract-algebra",
+      "title": "Abstract Algebra",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "21-abstract-algebra/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-groups-and-rings.md",
+          "relPath": "21-abstract-algebra/01-groups-and-rings.md",
+          "title": "01 — Groups, Sylow Theorems & Rings",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Groups, Subgroups & Lagrange's Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Cyclic Groups"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Normal Subgroups, Quotient Groups & Homomorphisms"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Permutation Groups & Cayley's Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Class Equation & Sylow Theorems"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Rings, Ideals, Quotient Rings & Factorization Domains"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Proving a Group of Order $pq$ or $p^2 q$ is NOT Simple via Sylow III"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Finding Prime & Maximal Ideals of $\\mathbb{Z}$ and $F[x]$"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Counting Homomorphisms $\\mathbb{Z}_m \\to \\mathbb{Z}_n$"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "21-abstract-algebra/99-question-bank.md",
+          "title": "21 — Abstract Algebra : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "22",
+      "folder": "22-numerical-analysis",
+      "title": "Numerical Analysis",
+      "tags": [
+        "#mock",
+        "#pyq",
+        "#10sec",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "22-numerical-analysis/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-roots-interpolation-and-odes.md",
+          "relPath": "22-numerical-analysis/01-roots-interpolation-and-odes.md",
+          "title": "Roots, Interpolation, Numerical Calculus & ODEs",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Solutions of Algebraic & Transcendental Equations"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Fixed-Point Iteration Method"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Newton-Raphson Method & Rate of Convergence"
+            },
+            {
+              "level": 3,
+              "text": "Rate (Order) of Convergence"
+            },
+            {
+              "level": 2,
+              "text": "1.4 System of Linear Equations: Gauss Elimination & Gauss-Seidel"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Finite Differences & Interpolation (Equal Intervals)"
+            },
+            {
+              "level": 3,
+              "text": "Newton's Interpolation Formulas ($u = \\frac{x - x_0}{h}$ for Forward, $v = \\frac{x - x_n}{h}$ for Backward)"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Lagrange, Hermite & Spline Interpolation"
+            },
+            {
+              "level": 3,
+              "text": "1. Lagrange Interpolation (Unequal Intervals)"
+            },
+            {
+              "level": 3,
+              "text": "2. Hermite Interpolation"
+            },
+            {
+              "level": 3,
+              "text": "3. Cubic Spline Interpolation"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Numerical Differentiation & Integration"
+            },
+            {
+              "level": 3,
+              "text": "Numerical Differentiation (from Newton's Forward Formula at $x = x_0$)"
+            },
+            {
+              "level": 3,
+              "text": "Numerical Integration (Newton-Cotes Formulas for $\\int_{x_0}^{x_n} y \\, dx$, $h = \\frac{b-a}{n}$)"
+            },
+            {
+              "level": 2,
+              "text": "1.8 Numerical Solution of ODEs"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Finding $\\sqrt{N}$ or $N^{1/k}$ via Newton-Raphson"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Quick Check for Simpson's $1/3$ Exactness"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Missing Term in Finite Difference Table"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "22-numerical-analysis/99-question-bank.md",
+          "title": "22 — Numerical Analysis : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-newton-raphson.svg",
+          "url": "/notebook-assets/22-numerical-analysis/assets/01-newton-raphson.svg"
+        }
+      ]
+    },
+    {
+      "id": "23",
+      "folder": "23-mathematical-reasoning",
+      "title": "Mathematical Reasoning",
+      "tags": [
+        "#high-yield",
+        "#10sec",
+        "#revise",
+        "#mock",
+        "#pyq",
+        "#trap"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "23-mathematical-reasoning/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-statements-connectives-and-laws.md",
+          "relPath": "23-mathematical-reasoning/01-statements-connectives-and-laws.md",
+          "title": "01 — Statements, Logical Connectives & Laws",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Statements, Negation & Compound Variants"
+            },
+            {
+              "level": 3,
+              "text": "A. What Counts as a Logical Statement?"
+            },
+            {
+              "level": 3,
+              "text": "B. Negation ($\\sim p$) & Conditional Variants ($p \\Rightarrow q$)"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Truth Tables & Connective Wording"
+            },
+            {
+              "level": 3,
+              "text": "A. Combined Truth Table"
+            },
+            {
+              "level": 3,
+              "text": "B. Exam Wording & Key Rules"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Tautology, Contradiction, Contingency & Laws"
+            },
+            {
+              "level": 3,
+              "text": "A. Classification of Compound Statements"
+            },
+            {
+              "level": 3,
+              "text": "B. Core Logical Laws"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Equivalent Pairs Shortcut `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Venn-Set Test for Tautology / Contradiction / Contingency `#10sec` `#high-yield`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "23-mathematical-reasoning/99-question-bank.md",
+          "title": "23 — Mathematical Reasoning : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "24",
+      "folder": "24-statistics",
+      "title": "Statistics",
+      "tags": [
+        "#mock",
+        "#pyq",
+        "#10sec",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "24-statistics/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-dispersion-variance-and-sd.md",
+          "relPath": "24-statistics/01-dispersion-variance-and-sd.md",
+          "title": "Measures of Dispersion, Variance & Standard Deviation",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Measures of Dispersion: Overview"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Mean Deviation (MD)"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Variance & Standard Deviation (Ungrouped & Grouped)"
+            },
+            {
+              "level": 3,
+              "text": "1. Ungrouped Data ($x_1, x_2, \\dots, x_n$)"
+            },
+            {
+              "level": 3,
+              "text": "2. Grouped / Frequency Data ($N = \\sum f_i$)"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Properties of Variance & Standard Deviation"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Analysis of Frequency Distributions (Equal Means, Different Variances & CV)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Variance of Any Arithmetic Progression (AP)"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Variance of Two Numbers $a$ and $b$"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Missing Observation via Mean & Variance"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "24-statistics/99-question-bank.md",
+          "title": "24 — Statistics : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": []
+    },
+    {
+      "id": "25",
+      "folder": "25-probability",
+      "title": "Probability",
+      "tags": [
+        "#mock",
+        "#pyq",
+        "#10sec",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "25-probability/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-probability-distributions-and-theorems.md",
+          "relPath": "25-probability/01-probability-distributions-and-theorems.md",
+          "title": "Probability, Distributions & Limit Theorems",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Random Experiments, Sample Spaces & Axiomatic Probability"
+            },
+            {
+              "level": 3,
+              "text": "Kolmogorov's Axioms of Probability"
+            },
+            {
+              "level": 3,
+              "text": "Core Identities"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Conditional Probability, Multiplication Theorem & Independence"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Law of Total Probability & Bayes' Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Random Variables, Mean & Variance"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Bernoulli Trials & Binomial Distribution"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Expectation, Moments, Marginal & Conditional Distributions"
+            },
+            {
+              "level": 3,
+              "text": "Moments & Moment Generating Function (MGF)"
+            },
+            {
+              "level": 3,
+              "text": "Joint, Marginal & Conditional Distributions (2D RV $(X, Y)$)"
+            },
+            {
+              "level": 2,
+              "text": "1.7 Characteristic Functions"
+            },
+            {
+              "level": 2,
+              "text": "1.8 Probability Inequalities"
+            },
+            {
+              "level": 2,
+              "text": "1.9 Modes of Convergence, Laws of Large Numbers & CLT"
+            },
+            {
+              "level": 3,
+              "text": "Modes of Convergence ($X_n \\to X$ as $n \\to \\infty$)"
+            },
+            {
+              "level": 3,
+              "text": "Laws of Large Numbers & Central Limit Theorem"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Complementary Probability for \"At Least One\""
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Identifying a Valid Binomial Mean & Variance"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Characteristic Function of Standard Distributions"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "25-probability/99-question-bank.md",
+          "title": "25 — Probability : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-binomial-and-bayes.svg",
+          "url": "/notebook-assets/25-probability/assets/01-binomial-and-bayes.svg"
+        }
+      ]
+    },
+    {
+      "id": "26",
+      "folder": "26-linear-programming",
+      "title": "Linear Programming",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#trap",
+        "#revise",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "26-linear-programming/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-graphical-method-and-theorems.md",
+          "relPath": "26-linear-programming/01-graphical-method-and-theorems.md",
+          "title": "01 — Graphical Method, Half-Planes & Extreme Points",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Half-Planes & Origin Test"
+            },
+            {
+              "level": 2,
+              "text": "1.2 LPP Terminology & Fundamental Theorem"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Corner-Point Evaluation & Infinite Optima `#10sec` `#trap`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "26-linear-programming/99-question-bank.md",
+          "title": "26 — Linear Programming : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-convex-vs-concave.svg",
+          "url": "/notebook-assets/26-linear-programming/assets/01-convex-vs-concave.svg"
+        }
+      ]
+    },
+    {
+      "id": "27",
+      "folder": "27-statics-and-equilibrium",
+      "title": "Statics And Equilibrium",
+      "tags": [
+        "#mock",
+        "#pyq",
+        "#10sec",
+        "#trap",
+        "#revise"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "27-statics-and-equilibrium/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "01-forces-moments-and-equilibrium.md",
+          "relPath": "27-statics-and-equilibrium/01-forces-moments-and-equilibrium.md",
+          "title": "Forces, Moments, Couples & Equilibrium",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Newton's Laws of Motion & Rigid Body"
+            },
+            {
+              "level": 3,
+              "text": "Newton's Three Laws"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Parallelogram Law & Collinear Forces"
+            },
+            {
+              "level": 3,
+              "text": "Parallelogram Law of Forces"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Resolution of Forces & Coplanar Concurrent Forces"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Moment of a Force, Varignon's Theorem & Generalized Moments"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Couple & Theorem on Moments of a Couple"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Equilibrium of Coplanar Concurrent Forces & Lami's Theorem"
+            },
+            {
+              "level": 3,
+              "text": "Lami's Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.7 $\\lambda$-$\\mu$ Theorem"
+            },
+            {
+              "level": 2,
+              "text": "1.8 Equilibrium Conditions for Coplanar Non-Concurrent Forces"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Finding the Angle Between Two Forces Given $R$"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Lami's Theorem with Triangle Sides (Converse)"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: $\\lambda$-$\\mu$ Theorem for Triangle Centers"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "27-statics-and-equilibrium/99-question-bank.md",
+          "title": "27 — Statics And Equilibrium : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-lamis-theorem.svg",
+          "url": "/notebook-assets/27-statics-and-equilibrium/assets/01-lamis-theorem.svg"
+        }
+      ]
+    },
+    {
+      "id": "28",
+      "folder": "28-dynamics",
+      "title": "Dynamics",
+      "tags": [
+        "#10sec",
+        "#high-yield",
+        "#revise",
+        "#trap",
+        "#mock",
+        "#pyq"
+      ],
+      "topics": [
+        {
+          "file": "00-chapter-flash-table.md",
+          "relPath": "28-dynamics/00-chapter-flash-table.md",
+          "title": "00-chapter-flash-table.md",
+          "isFlashTable": true,
+          "isQuestionBank": false,
+          "tags": [
+            "#10sec",
+            "#high-yield"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "1. Core Formulas & Definitions"
+            },
+            {
+              "level": 2,
+              "text": "2. See X → Do Y (10-Sec Triggers)"
+            },
+            {
+              "level": 2,
+              "text": "3. Trap & Edge-Case Checklist"
+            },
+            {
+              "level": 2,
+              "text": "Topics in This Chapter"
+            }
+          ]
+        },
+        {
+          "file": "00b-foundations-of-motion-and-kinematics.md",
+          "relPath": "28-dynamics/00b-foundations-of-motion-and-kinematics.md",
+          "title": "FT1 — Foundations of Motion & Kinematics (Lecture 1)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.1 Reference Point, Rest & Relative Motion"
+            },
+            {
+              "level": 2,
+              "text": "0.2 Types & Dimensions of Motion"
+            },
+            {
+              "level": 3,
+              "text": "A. By Dimensions (Coordinates Needed)"
+            },
+            {
+              "level": 3,
+              "text": "B. By Path & Pattern"
+            },
+            {
+              "level": 2,
+              "text": "0.3 Scalar vs. Vector & Distance vs. Displacement"
+            },
+            {
+              "level": 2,
+              "text": "0.4 Speed, Average Speed & Velocity"
+            },
+            {
+              "level": 3,
+              "text": "A. Speed vs. Velocity"
+            },
+            {
+              "level": 3,
+              "text": "B. Average Speed Scenarios"
+            },
+            {
+              "level": 2,
+              "text": "0.5 Acceleration, Uniformity & Sign Rules"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Harmonic Mean for Equal Distances `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Stoppage Time & Sign-of-Acceleration Traps `#trap`"
+            }
+          ]
+        },
+        {
+          "file": "00c-equations-of-motion-and-vt-graphs.md",
+          "relPath": "28-dynamics/00c-equations-of-motion-and-vt-graphs.md",
+          "title": "FT2 — Equations of Motion & v–t Graph Derivations (Lecture 2)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.6 Fundamental Kinematic Parameters & v–t Graph Roles"
+            },
+            {
+              "level": 2,
+              "text": "0.7 Visual Derivations on the v–t Graph"
+            },
+            {
+              "level": 2,
+              "text": "0.8 Calculus Formulations in Kinematics"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: \"Without Pen\" Stopping Distance & Unit Conversion `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Acceleration from Two Separate $n^{\\text{th}}$ Seconds `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Backup Method for $n^{\\text{th}}$ Second `#trap`"
+            }
+          ]
+        },
+        {
+          "file": "00d-motion-under-gravity-and-shortcuts.md",
+          "relPath": "28-dynamics/00d-motion-under-gravity-and-shortcuts.md",
+          "title": "FT3 — Motion Under Gravity & Mental Shortcuts (Lecture 3)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.9 Motion Under Gravity & Velocity Decay"
+            },
+            {
+              "level": 2,
+              "text": "0.10 Master Gravitational Equations Matrix"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: 10-per-Second Mental Ladder ($g = 10\\text{ m/s}^2$) `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Half-Height Time & Cross-Planet Ratios `#high-yield` `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "00e-units-forces-laws-and-momentum.md",
+          "relPath": "28-dynamics/00e-units-forces-laws-and-momentum.md",
+          "title": "FT4 — Units, Mass/Weight, Newton's Laws, Momentum & Impulse (Lecture 4)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.11 Systems of Measurement & Metric Prefix Ladder"
+            },
+            {
+              "level": 2,
+              "text": "0.12 Mass vs. Weight & Planetary Gravity"
+            },
+            {
+              "level": 2,
+              "text": "0.13 Forces, Newton's Laws, Momentum & Impulse"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Force, Stopping Distance & Bullet Penetration `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Equal Force Mass–Acceleration Ratio `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "00f-variable-acceleration-and-calculus.md",
+          "relPath": "28-dynamics/00f-variable-acceleration-and-calculus.md",
+          "title": "FT5 — Variable Acceleration & Kinematic Calculus (Lecture 5)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.14 Constant vs. Variable Acceleration & Calculus Ladder"
+            },
+            {
+              "level": 2,
+              "text": "0.15 Three Formulations of Acceleration & Boundary Conditions"
+            },
+            {
+              "level": 2,
+              "text": "0.16 Variable Force & Newton's Second Law"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Time–Position Quadratic ($t = \\alpha x^2 + \\beta x$) `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Exponential Growth & Linear $v^2$ `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "00g-simple-harmonic-motion-shm.md",
+          "relPath": "28-dynamics/00g-simple-harmonic-motion-shm.md",
+          "title": "FT6 — Simple Harmonic Motion (SHM) (Lecture 6)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.17 SHM State Matrix Across Trajectory ($A'OA$ of length $2a$)"
+            },
+            {
+              "level": 2,
+              "text": "0.18 Equations of Motion, Time Period & Frequency"
+            },
+            {
+              "level": 2,
+              "text": "0.19 Time Distribution Across Trajectory Segments"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Two-Point Speed–Position Formula ($\\mu$ & $a$) `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Half-Speed Position & $T/12$ vs. $T/6$ `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "00h-projectile-motion-and-platonic-solids.md",
+          "relPath": "28-dynamics/00h-projectile-motion-and-platonic-solids.md",
+          "title": "FT7 — Projectile Motion & Platonic Solids (Lecture 7)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.20 Introductory Geometry: The Five Platonic Solids ($V - E + F = 2$)"
+            },
+            {
+              "level": 2,
+              "text": "0.21 Projectile Decomposition, Key Points & Master Equations"
+            },
+            {
+              "level": 2,
+              "text": "0.22 Complementary Angles ($\\theta$ vs. $90^\\circ - \\theta$)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Instant Flight Parameters from $(u_x, u_y)$ `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: The $R \\tan\\theta = 4H$ & $H = R_{\\max}/4$ Shortcut `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "00i-elastic-strings-and-connected-bodies.md",
+          "relPath": "28-dynamics/00i-elastic-strings-and-connected-bodies.md",
+          "title": "FT8 — Elastic Strings & Connected Bodies (Lecture 8)",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#10sec",
+            "#revise",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "0.23 Hooke's Law & Horizontal / Vertical Elastic SHM"
+            },
+            {
+              "level": 3,
+              "text": "A. Hooke's Law & Elastic Work / Energy"
+            },
+            {
+              "level": 3,
+              "text": "B. Horizontal Elastic String on a Smooth Table"
+            },
+            {
+              "level": 3,
+              "text": "C. Vertical Suspended Elastic String Under Gravity"
+            },
+            {
+              "level": 2,
+              "text": "0.24 Master Comparative Table for Connected Bodies (Pulley Systems)"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Equilibrium Extension to Modulus & Period `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Atwood & Pulley Equilibrium Trap `#trap`"
+            }
+          ]
+        },
+        {
+          "file": "01-constant-acceleration-and-rectilinear-motion.md",
+          "relPath": "28-dynamics/01-constant-acceleration-and-rectilinear-motion.md",
+          "title": "01 — Constant Acceleration & Rectilinear Motion",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "1.1 Motion of a Particle with Constant Acceleration"
+            },
+            {
+              "level": 2,
+              "text": "1.2 Falling Bodies & Motion Under Gravity"
+            },
+            {
+              "level": 2,
+              "text": "1.3 Body Projected Vertically Upward"
+            },
+            {
+              "level": 2,
+              "text": "1.4 Motion of Two Particles Connected by a String"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: Atwood Machine Quick Check `#high-yield` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "1.5 Motion Along a Smooth Inclined Plane"
+            },
+            {
+              "level": 2,
+              "text": "1.6 Constrained Motion Along a Smooth Inclined Plane"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Net Driving Force Shortcut for Connected Bodies `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Equal-Time Chord Theorem (Vertical Circle) `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Last-Second Distance Without $u$ `#trap` `#10sec`"
+            }
+          ]
+        },
+        {
+          "file": "02-variable-acceleration-and-curvilinear-motion.md",
+          "relPath": "28-dynamics/02-variable-acceleration-and-curvilinear-motion.md",
+          "title": "02 — Variable Acceleration & Curvilinear Motion",
+          "isFlashTable": false,
+          "isQuestionBank": false,
+          "tags": [
+            "#high-yield",
+            "#revise",
+            "#10sec",
+            "#trap"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Quick-Recall Table (See X → Do Y)"
+            },
+            {
+              "level": 2,
+              "text": "2.1 Variable Acceleration & Simple Harmonic Motion (SHM)"
+            },
+            {
+              "level": 2,
+              "text": "2.2 Elastic String (Hooke's Law & Oscillations)"
+            },
+            {
+              "level": 2,
+              "text": "2.3 Curvilinear Motion in a Plane"
+            },
+            {
+              "level": 2,
+              "text": "2.4 Projectile Motion"
+            },
+            {
+              "level": 2,
+              "text": "2.5 Motion in a Circle"
+            },
+            {
+              "level": 2,
+              "text": "2.6 Motion Under Constraints"
+            },
+            {
+              "level": 2,
+              "text": "2.7 Central Force Motion"
+            },
+            {
+              "level": 3,
+              "text": "Pattern 1: Inverse-Square Orbit Speed & Period `#high-yield` `#revise`"
+            },
+            {
+              "level": 2,
+              "text": "Tricks & Shortcuts"
+            },
+            {
+              "level": 3,
+              "text": "Trick 1: Projectile $R$–$H$–$T$ Ratio Shortcuts `#10sec` `#high-yield`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 2: Vertical Elastic String SHM Period `#10sec`"
+            },
+            {
+              "level": 3,
+              "text": "Trick 3: Sphere Separation Angle $\\cos\\theta = 2/3$ `#10sec` `#trap`"
+            }
+          ]
+        },
+        {
+          "file": "99-question-bank.md",
+          "relPath": "28-dynamics/99-question-bank.md",
+          "title": "28 — Dynamics : Mock Question Bank",
+          "isFlashTable": false,
+          "isQuestionBank": true,
+          "tags": [
+            "#mock",
+            "#pyq",
+            "#10sec",
+            "#trap",
+            "#revise"
+          ],
+          "headings": [
+            {
+              "level": 2,
+              "text": "Subtopic Questions"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "name": "01-atwood-pulley.svg",
+          "url": "/notebook-assets/28-dynamics/assets/01-atwood-pulley.svg"
+        },
+        {
+          "name": "02-smooth-inclined-plane.svg",
+          "url": "/notebook-assets/28-dynamics/assets/02-smooth-inclined-plane.svg"
+        },
+        {
+          "name": "03-constrained-incline-pulley.svg",
+          "url": "/notebook-assets/28-dynamics/assets/03-constrained-incline-pulley.svg"
+        },
+        {
+          "name": "04-shm-oscillation.svg",
+          "url": "/notebook-assets/28-dynamics/assets/04-shm-oscillation.svg"
+        },
+        {
+          "name": "05-projectile-motion.svg",
+          "url": "/notebook-assets/28-dynamics/assets/05-projectile-motion.svg"
+        },
+        {
+          "name": "06-circular-and-vertical-circle.svg",
+          "url": "/notebook-assets/28-dynamics/assets/06-circular-and-vertical-circle.svg"
+        },
+        {
+          "name": "07-horizontal-table-pulley.svg",
+          "url": "/notebook-assets/28-dynamics/assets/07-horizontal-table-pulley.svg"
+        },
+        {
+          "name": "08-double-incline-pulley.svg",
+          "url": "/notebook-assets/28-dynamics/assets/08-double-incline-pulley.svg"
+        },
+        {
+          "name": "09-distance-vs-displacement.svg",
+          "url": "/notebook-assets/28-dynamics/assets/09-distance-vs-displacement.svg"
+        },
+        {
+          "name": "10-vt-graph-derivations.svg",
+          "url": "/notebook-assets/28-dynamics/assets/10-vt-graph-derivations.svg"
+        },
+        {
+          "name": "11-vertical-gravity-symmetry.svg",
+          "url": "/notebook-assets/28-dynamics/assets/11-vertical-gravity-symmetry.svg"
+        },
+        {
+          "name": "12-kinematic-calculus-ladder.svg",
+          "url": "/notebook-assets/28-dynamics/assets/12-kinematic-calculus-ladder.svg"
+        },
+        {
+          "name": "13-shm-time-segments.svg",
+          "url": "/notebook-assets/28-dynamics/assets/13-shm-time-segments.svg"
+        },
+        {
+          "name": "14-horizontal-elastic-string.svg",
+          "url": "/notebook-assets/28-dynamics/assets/14-horizontal-elastic-string.svg"
+        },
+        {
+          "name": "15-vertical-elastic-string.svg",
+          "url": "/notebook-assets/28-dynamics/assets/15-vertical-elastic-string.svg"
+        },
+        {
+          "name": "16-rough-table-pulley.svg",
+          "url": "/notebook-assets/28-dynamics/assets/16-rough-table-pulley.svg"
+        }
+      ]
+    }
+  ]
+}

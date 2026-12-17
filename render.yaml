@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tgt-math-notebook
+    runtime: node
+    plan: free
+    buildCommand: "node -v"
+    startCommand: "node tgt-math-notebook-app/server.mjs"
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

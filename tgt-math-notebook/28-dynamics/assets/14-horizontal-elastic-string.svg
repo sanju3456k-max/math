@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 170" width="440" height="170">
+  <text x="220" y="22" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Horizontal Elastic String SHM (Smooth Table)</text>
+
+  <!-- Table line -->
+  <line x1="40" y1="100" x2="405" y2="100" stroke="#64748b" stroke-width="2"/>
+  <circle cx="55" cy="100" r="5" fill="#f87171"/>
+  <text x="55" y="122" fill="#f87171" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">O (Fixed)</text>
+
+  <!-- Natural length l to A -->
+  <line x1="55" y1="74" x2="205" y2="74" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="130" y="66" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="middle">Natural Length l</text>
+  <line x1="205" y1="88" x2="205" y2="112" stroke="#34d399" stroke-width="2"/>
+  <text x="205" y="128" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">A (x = 0)</text>
+
+  <!-- Extension x to P -->
+  <circle cx="300" cy="100" r="9" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="2"/>
+  <text x="300" y="80" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">P (x)</text>
+  <line x1="288" y1="100" x2="245" y2="100" stroke="#fbbf24" stroke-width="2.2"/>
+  <polygon points="239,100 247,96 247,104" fill="#fbbf24"/>
+  <text x="262" y="118" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">T = λx/l</text>
+
+  <!-- Max pull B -->
+  <line x1="380" y1="88" x2="380" y2="112" stroke="#a855f7" stroke-width="2"/>
+  <text x="380" y="128" fill="#d8b4fe" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">B (x = b)</text>
+  <text x="220" y="154" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5" text-anchor="middle">SHM intensity μ = λ/(ml) → Period T = 2π√(ml/λ)</text>
+</svg>

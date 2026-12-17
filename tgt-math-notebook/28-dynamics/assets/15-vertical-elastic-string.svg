@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 250" width="380" height="250">
+  <text x="190" y="22" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Vertical Suspended Elastic String</text>
+
+  <!-- Ceiling -->
+  <line x1="120" y1="42" x2="260" y2="42" stroke="#64748b" stroke-width="3"/>
+  <circle cx="190" cy="42" r="4" fill="#f87171"/>
+  <text x="204" y="55" fill="#f87171" font-family="Inter, sans-serif" font-size="11" font-weight="700">O (Fixed)</text>
+
+  <!-- Vertical string line -->
+  <line x1="190" y1="42" x2="190" y2="205" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Point A (natural length l) -->
+  <line x1="176" y1="100" x2="204" y2="100" stroke="#94a3b8" stroke-width="1.8"/>
+  <text x="166" y="76" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="end">Natural Length l</text>
+  <text x="212" y="104" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11" font-weight="700">A</text>
+
+  <!-- Equilibrium B (extension l1) -->
+  <line x1="176" y1="152" x2="204" y2="152" stroke="#34d399" stroke-width="2"/>
+  <text x="166" y="130" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="end">Static Ext. l₁</text>
+  <text x="212" y="156" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">B (Equil: λl₁/l = mg)</text>
+
+  <!-- Displaced mass P (x below B) -->
+  <circle cx="190" cy="205" r="10" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="2"/>
+  <text x="166" y="182" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="end">Disp. x</text>
+  <text x="212" y="209" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11" font-weight="700">P (T' = λ(l₁+x)/l)</text>
+
+  <text x="190" y="236" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5" text-anchor="middle">Vertical Period: T = 2π√(ml/λ) = 2π√(l₁/g)</text>
+</svg>

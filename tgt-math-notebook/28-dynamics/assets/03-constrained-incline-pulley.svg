@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" width="430" height="260">
+  <text x="215" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Constrained Motion: Smooth Incline + Hanging Mass</text>
+
+  <!-- Incline -->
+  <polygon points="50,220 310,220 310,76" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+  <path d="M 94,220 A 44,44 0 0,0 89,200" fill="none" stroke="#fbbf24" stroke-width="2"/>
+  <text x="104" y="211" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">α</text>
+
+  <!-- Pulley at apex (310, 76) -->
+  <line x1="310" y1="76" x2="324" y2="62" stroke="#94a3b8" stroke-width="2.5"/>
+  <circle cx="324" cy="62" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+  <circle cx="324" cy="62" r="2.5" fill="#38bdf8"/>
+
+  <!-- String along incline and vertical -->
+  <line x1="196" y1="124" x2="317" y2="50" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="338" y1="62" x2="338" y2="144" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Block m1 on incline (approx 196, 140) -->
+  <g transform="translate(190,142) rotate(-29)">
+    <rect x="-22" y="-28" width="44" height="28" rx="4" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="2"/>
+    <text x="0" y="-10" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">m₁</text>
+    <!-- T up incline -->
+    <line x1="22" y1="-14" x2="66" y2="-14" stroke="#34d399" stroke-width="2"/>
+    <polygon points="72,-14 64,-18 64,-10" fill="#34d399"/>
+    <text x="52" y="-22" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">T</text>
+    <!-- m1 g sin α down incline -->
+    <line x1="-22" y1="-14" x2="-72" y2="-14" stroke="#f87171" stroke-width="2"/>
+    <polygon points="-78,-14 -70,-18 -70,-10" fill="#f87171"/>
+    <text x="-58" y="-22" fill="#f87171" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">m₁g sin α</text>
+  </g>
+
+  <!-- Hanging mass m2 -->
+  <rect x="319" y="144" width="38" height="32" rx="5" fill="#a855f7" fill-opacity="0.25" stroke="#a855f7" stroke-width="2"/>
+  <text x="338" y="164" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">m₂</text>
+  <line x1="338" y1="144" x2="338" y2="112" stroke="#34d399" stroke-width="2"/>
+  <polygon points="338,106 334,114 342,114" fill="#34d399"/>
+  <text x="350" y="122" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">T</text>
+
+  <line x1="338" y1="176" x2="338" y2="216" stroke="#f87171" stroke-width="2"/>
+  <polygon points="338,222 334,214 342,214" fill="#f87171"/>
+  <text x="338" y="236" fill="#f87171" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">m₂g</text>
+
+  <!-- Acceleration arrow on m2 -->
+  <line x1="374" y1="144" x2="374" y2="180" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="374,186 370,178 378,178" fill="#fbbf24"/>
+  <text x="385" y="168" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">a</text>
+</svg>

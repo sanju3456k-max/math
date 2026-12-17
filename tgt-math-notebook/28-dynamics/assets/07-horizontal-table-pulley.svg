@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 250" width="430" height="250">
+  <text x="215" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Smooth Horizontal Table + Hanging Mass (m₂)</text>
+
+  <!-- Smooth Table -->
+  <rect x="40" y="108" width="240" height="14" rx="2" fill="#334155" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="65" y1="122" x2="65" y2="232" stroke="#475569" stroke-width="6"/>
+  <line x1="255" y1="122" x2="255" y2="232" stroke="#475569" stroke-width="6"/>
+
+  <!-- Pulley at table edge (292, 98) -->
+  <line x1="278" y1="110" x2="294" y2="96" stroke="#94a3b8" stroke-width="2.5"/>
+  <circle cx="294" cy="96" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+  <circle cx="294" cy="96" r="2.5" fill="#38bdf8"/>
+
+  <!-- String -->
+  <line x1="158" y1="82" x2="294" y2="82" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="308" y1="96" x2="308" y2="156" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Mass m1 on table -->
+  <rect x="108" y="72" width="50" height="36" rx="5" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="2"/>
+  <text x="133" y="95" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">m₁</text>
+
+  <!-- Normal R & Weight m1g -->
+  <line x1="133" y1="72" x2="133" y2="44" stroke="#34d399" stroke-width="2"/>
+  <polygon points="133,38 129,46 137,46" fill="#34d399"/>
+  <text x="144" y="52" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">R = m₁g</text>
+
+  <line x1="133" y1="108" x2="133" y2="146" stroke="#f87171" stroke-width="2"/>
+  <polygon points="133,152 129,144 137,144" fill="#f87171"/>
+  <text x="133" y="166" fill="#f87171" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">m₁g</text>
+
+  <!-- Tension T and acceleration a on m1 -->
+  <line x1="158" y1="82" x2="212" y2="82" stroke="#34d399" stroke-width="2.2"/>
+  <polygon points="218,82 210,78 210,86" fill="#34d399"/>
+  <text x="195" y="74" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">T</text>
+
+  <line x1="108" y1="54" x2="162" y2="54" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="168,54 160,50 160,58" fill="#fbbf24"/>
+  <text x="102" y="58" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="end">a</text>
+
+  <!-- Hanging mass m2 -->
+  <rect x="288" y="156" width="40" height="34" rx="5" fill="#a855f7" fill-opacity="0.24" stroke="#a855f7" stroke-width="2"/>
+  <text x="308" y="177" fill="#f8fafc" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">m₂</text>
+
+  <line x1="308" y1="156" x2="308" y2="124" stroke="#34d399" stroke-width="2"/>
+  <polygon points="308,118 304,126 312,126" fill="#34d399"/>
+  <text x="320" y="135" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">T</text>
+
+  <line x1="308" y1="190" x2="308" y2="226" stroke="#f87171" stroke-width="2"/>
+  <polygon points="308,232 304,224 312,224" fill="#f87171"/>
+  <text x="308" y="244" fill="#f87171" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="middle">m₂g</text>
+
+  <!-- Acceleration a on m2 -->
+  <line x1="346" y1="156" x2="346" y2="192" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="346,198 342,190 350,190" fill="#fbbf24"/>
+  <text x="356" y="178" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">a</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 230" width="460" height="230">
+  <text x="230" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Stars &amp; Bars Visual Guide (n = 5, r = 3)</text>
+
+  <!-- Positive Solutions Box -->
+  <rect x="20" y="40" width="420" height="76" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="34" y="60" fill="#34d399" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">1. Positive (xᵢ ≥ 1): Pick (r−1) = 2 gaps out of (n−1) = 4 gaps → C(4, 2) = 6</text>
+  <!-- 5 stars with bars in gaps -->
+  <text x="58" y="94" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="92" y="94" fill="#38bdf8" font-family="Inter, sans-serif" font-size="19" font-weight="700">|</text>
+  <text x="122" y="94" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="166" y="94" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="200" y="94" fill="#38bdf8" font-family="Inter, sans-serif" font-size="19" font-weight="700">|</text>
+  <text x="230" y="94" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="274" y="94" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="392" y="92" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="end">(1, 2, 2)</text>
+
+  <!-- Non-Negative Solutions Box -->
+  <rect x="20" y="130" width="420" height="82" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="34" y="150" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">2. Non-Negative (xᵢ ≥ 0): Choose (r−1) = 2 of (n+r−1) = 7 slots → C(7, 2) = 21</text>
+  <text x="58" y="184" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="102" y="184" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="136" y="184" fill="#38bdf8" font-family="Inter, sans-serif" font-size="19" font-weight="700">|</text>
+  <text x="162" y="184" fill="#38bdf8" font-family="Inter, sans-serif" font-size="19" font-weight="700">|</text>
+  <text x="192" y="184" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="236" y="184" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="280" y="184" fill="#fbbf24" font-family="Inter, sans-serif" font-size="18" font-weight="700">★</text>
+  <text x="392" y="182" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="end">(2, 0, 3)</text>
+  <text x="34" y="203" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10">Adjacent bars "| |" represent a 0 (empty box)</text>
+</svg>

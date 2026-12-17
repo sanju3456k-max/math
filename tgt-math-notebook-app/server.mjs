@@ -1,0 +1,578 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const NOTEBOOK_DIR = process.env.NOTEBOOK_DIR
+  ? path.resolve(process.env.NOTEBOOK_DIR)
+  : path.resolve(__dirname, '..', 'tgt-math-notebook');
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const VENDOR_DIR = path.join(PUBLIC_DIR, 'vendor');
+const PORT = Number(process.env.PORT) || 4173;
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.md': 'text/markdown; charset=utf-8',
+};
+
+function safeResolve(baseDir, relPath) {
+  const cleaned = String(relPath || '').replace(/^\/+/, '');
+  const resolved = path.resolve(baseDir, cleaned);
+  if (!resolved.startsWith(baseDir + path.sep) && resolved !== baseDir) {
+    throw new Error('Invalid path');
+  }
+  return resolved;
+}
+
+function extractTags(content) {
+  const matches = content.match(/#[a-zA-Z0-9_-]+/g) || [];
+  return [...new Set(matches)];
+}
+
+function extractHeadings(content) {
+  const lines = content.split(/\r?\n/);
+  const headings = [];
+  for (const line of lines) {
+    const m = line.match(/^(#{2,3})\s+(.+)$/);
+    if (m) headings.push({ level: m[1].length, text: m[2].trim() });
+  }
+  return headings;
+}
+
+function formatChapterTitle(folderName) {
+  return folderName
+    .replace(/^\d+-/, '')
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+}
+
+async function buildIndex() {
+  const entries = await fs.readdir(NOTEBOOK_DIR, { withFileTypes: true });
+  const chapterDirs = entries
+    .filter((e) => e.isDirectory() && /^\d{2}-/.test(e.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const chapters = [];
+
+  for (const dir of chapterDirs) {
+    const chapterPath = path.join(NOTEBOOK_DIR, dir.name);
+    const files = await fs.readdir(chapterPath, { withFileTypes: true });
+    const mdFiles = files
+      .filter((f) => f.isFile() && f.name.endsWith('.md'))
+      .map((f) => f.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    const topics = [];
+    const chapterTags = new Set();
+
+    for (const file of mdFiles) {
+      const fullPath = path.join(chapterPath, file);
+      const content = await fs.readFile(fullPath, 'utf-8');
+      const tags = extractTags(content);
+      tags.forEach((t) => chapterTags.add(t));
+      const titleMatch = content.match(/^#\s+(.+)$/m);
+      topics.push({
+        file,
+        relPath: `${dir.name}/${file}`,
+        title: titleMatch ? titleMatch[1].trim() : file,
+        isFlashTable: file.startsWith('00-'),
+        isQuestionBank: file === '99-question-bank.md',
+        tags,
+        headings: extractHeadings(content),
+      });
+    }
+
+    let assets = [];
+    const assetsDir = path.join(chapterPath, 'assets');
+    try {
+      const assetEntries = await fs.readdir(assetsDir, { withFileTypes: true });
+      assets = assetEntries
+        .filter((a) => a.isFile() && !a.name.endsWith('.md'))
+        .map((a) => ({
+          name: a.name,
+          url: `/notebook-assets/${dir.name}/assets/${a.name}`,
+        }));
+    } catch {
+      // No assets
+    }
+
+    chapters.push({
+      id: dir.name.slice(0, 2),
+      folder: dir.name,
+      title: formatChapterTitle(dir.name),
+      tags: [...chapterTags],
+      topics,
+      assets,
+    });
+  }
+
+  const indexData = {
+    generatedAt: new Date().toISOString(),
+    totalChapters: chapters.length,
+    chapters,
+  };
+
+  await fs.writeFile(
+    path.join(NOTEBOOK_DIR, 'index.json'),
+    JSON.stringify(indexData, null, 2),
+    'utf-8'
+  );
+
+  return indexData;
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf-8');
+}
+
+async function inlineChapterAssets(chDir, md) {
+  let out = md;
+  const imgMatches = [...out.matchAll(/!\[([^\]]*)\]\(\.\/assets\/([^)]+)\)/g)];
+  for (const m of imgMatches) {
+    const fileName = m[2];
+    const assetPath = path.join(chDir, 'assets', fileName);
+    try {
+      const ext = path.extname(fileName).toLowerCase();
+      if (ext === '.svg') {
+        const svgContent = await fs.readFile(assetPath, 'utf-8');
+        out = out.replace(m[0], `\n<div class="diagram-box">${svgContent}</div>\n`);
+      } else {
+        const buf = await fs.readFile(assetPath);
+        const mime = MIME_TYPES[ext] || 'image/png';
+        out = out.replace(
+          m[0],
+          `\n<div class="diagram-box"><img src="data:${mime};base64,${buf.toString('base64')}" alt="${m[1]}" /></div>\n`
+        );
+      }
+    } catch {
+      // keep original markdown if missing
+    }
+  }
+  return out;
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const pathname = decodeURIComponent(url.pathname);
+
+    if (pathname === '/health' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/index' && req.method === 'GET') {
+      const force = url.searchParams.get('refresh') === '1';
+      if (!force) {
+        try {
+          const cached = await fs.readFile(path.join(NOTEBOOK_DIR, 'index.json'), 'utf-8');
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(cached);
+          return;
+        } catch {
+          // Build if missing
+        }
+      }
+      const data = await buildIndex();
+      sendJson(res, 200, data);
+      return;
+    }
+
+    if (pathname === '/api/file' && req.method === 'GET') {
+      const rel = url.searchParams.get('path') || '';
+      const target = safeResolve(NOTEBOOK_DIR, rel);
+      const content = await fs.readFile(target, 'utf-8');
+      sendJson(res, 200, { path: rel, content });
+      return;
+    }
+
+    if (pathname === '/api/chapter-tricks' && req.method === 'GET') {
+      const folder = url.searchParams.get('chapter') || '';
+      const chDir = safeResolve(NOTEBOOK_DIR, folder);
+      const files = (await fs.readdir(chDir))
+        .filter((f) => f.endsWith('.md') && !f.startsWith('00-'))
+        .sort();
+
+      const parts = [
+        `# ${formatChapterTitle(folder)} — All Tricks & Shortcuts`,
+        `> Auto-aggregated from every topic in \`${folder}\` for rapid revision.`,
+        '',
+      ];
+
+      let totalTricks = 0;
+      for (const f of files) {
+        const content = await fs.readFile(path.join(chDir, f), 'utf-8');
+        const titleMatch = content.match(/^#\s+(.+)$/m);
+        const topicTitle = titleMatch ? titleMatch[1].trim() : f;
+
+        // Extract all ### Trick ... blocks and ### Pattern ... blocks tagged #10sec
+        const blocks = [];
+        const regex = /^###\s+(Trick\b.*|Pattern\b.*#10sec.*)$/gm;
+        let match;
+        while ((match = regex.exec(content)) !== null) {
+          const start = match.index;
+          const rest = content.slice(start + match[0].length);
+          const nextHeading = rest.search(/\n#{2,3}\s+|\n---\s*\n/);
+          const body = nextHeading === -1 ? rest : rest.slice(0, nextHeading);
+          blocks.push(`${match[0]}${body.trimEnd()}`);
+        }
+
+        if (blocks.length > 0) {
+          totalTricks += blocks.length;
+          parts.push(`## From: ${topicTitle}\n`);
+          parts.push(blocks.join('\n\n'));
+          parts.push('\n---\n');
+        }
+      }
+
+      if (totalTricks === 0) {
+        parts.push('_No tricks added to this chapter yet. Use **+ Pattern** or add a `### Trick` heading in any topic._');
+      }
+
+      sendJson(res, 200, { chapter: folder, totalTricks, content: parts.join('\n') });
+      return;
+    }
+
+    if (pathname === '/api/file' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const target = safeResolve(NOTEBOOK_DIR, body.path || '');
+      await fs.writeFile(target, body.content ?? '', 'utf-8');
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, index: indexData });
+      return;
+    }
+
+    if (pathname === '/api/topic' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const folder = body.chapterFolder || '';
+      const title = (body.title || '').trim();
+      if (!folder || !title) {
+        sendJson(res, 400, { error: 'chapterFolder and title are required' });
+        return;
+      }
+      const chDir = safeResolve(NOTEBOOK_DIR, folder);
+      const existing = (await fs.readdir(chDir)).filter((f) => /^\d{2}-.*\.md$/.test(f));
+      const maxNum = existing.reduce((max, f) => Math.max(max, parseInt(f.slice(0, 2), 10) || 0), 0);
+      const nextNum = String(maxNum + 1).padStart(2, '0');
+      const fileName = `${nextNum}-${slugify(title)}.md`;
+      const relPath = `${folder}/${fileName}`;
+
+      const content = `# ${nextNum} — ${title}
+
+> **Chapter:** ${folder}  
+> **Tags:** \`#revise\`
+
+---
+
+## Quick-Recall Table (See X → Do Y)
+
+| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |
+|---|---|---|
+| *(Add triggers as you study)* | — | — |
+
+---
+
+## Tricks & Shortcuts
+
+### Trick 1: Shortcut Name \`#10sec\`
+- **Rule:** State the 10-second rule or formula here.
+- **Example:** Quick solved example in 1–2 lines.
+`;
+
+      await fs.writeFile(path.join(chDir, fileName), content, 'utf-8');
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, relPath, index: indexData });
+      return;
+    }
+
+    if (pathname === '/api/chapter' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const title = (body.title || '').trim();
+      if (!title) {
+        sendJson(res, 400, { error: 'Chapter title is required' });
+        return;
+      }
+      const entries = await fs.readdir(NOTEBOOK_DIR, { withFileTypes: true });
+      const maxCh = entries
+        .filter((e) => e.isDirectory() && /^\d{2}-/.test(e.name))
+        .reduce((m, e) => Math.max(m, parseInt(e.name.slice(0, 2), 10) || 0), 0);
+      const nextNum = String(maxCh + 1).padStart(2, '0');
+      const folder = `${nextNum}-${slugify(title)}`;
+      const chDir = safeResolve(NOTEBOOK_DIR, folder);
+      await fs.mkdir(path.join(chDir, 'assets'), { recursive: true });
+
+      const flashContent = `# Chapter ${nextNum}: ${title} — Compact Revision Sheet
+
+> **1-Page Revision:** Scan all three tables below before mocks or on exam morning.
+
+## 1. Core Formulas & Definitions
+
+| Concept | Formula / Condition | Key Example / Note |
+|---|---|---|
+| *(Add core formulas)* | — | — |
+
+## 2. See X → Do Y (10-Sec Triggers)
+
+| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |
+|---|---|---|
+| *(Add triggers)* | — | — |
+
+## 3. Trap & Edge-Case Checklist
+
+| Common Trap | Correct Rule | Quick Check |
+|---|---|---|
+| *(Add traps)* | — | — |
+
+## Topics in This Chapter
+1. [01 — ${title} Overview](./01-${slugify(title)}.md)
+- Diagrams stored in [\`./assets/\`](./assets/)
+`;
+
+      const topicContent = `# 01 — ${title} Overview
+
+> **Chapter:** ${folder}  
+> **Tags:** \`#high-yield\` \`#revise\`
+
+---
+
+## Quick-Recall Table (See X → Do Y)
+
+| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |
+|---|---|---|
+| *(Add triggers as you study)* | — | — |
+
+---
+
+## 1.1 Core Concepts
+
+| Concept | Formula / Rule | Example |
+|---|---|---|
+| *(Add concept)* | — | — |
+
+---
+
+## Tricks & Shortcuts
+
+### Trick 1: Shortcut Name \`#10sec\`
+- **Rule:** State the 10-second rule or formula here.
+- **Example:** Quick solved example in 1–2 lines.
+`;
+
+      const qbContent = `# ${nextNum} — ${title} : Mock Question Bank
+
+> **Tags:** \`#mock\` · \`#pyq\` · \`#10sec\` · \`#trap\` · \`#revise\`  
+> **How to add:** Share mock test questions in Antigravity chat (or click **+ Pattern** in the app) to file them here by **Topic / Subtopic**.
+
+---
+
+## Subtopic Questions
+
+*(No mock questions added to this chapter yet. Share a mock test or paste a question to file it here.)*
+`;
+
+      await Promise.all([
+        fs.writeFile(path.join(chDir, '00-chapter-flash-table.md'), flashContent, 'utf-8'),
+        fs.writeFile(path.join(chDir, `01-${slugify(title)}.md`), topicContent, 'utf-8'),
+        fs.writeFile(path.join(chDir, '99-question-bank.md'), qbContent, 'utf-8'),
+        fs.writeFile(path.join(chDir, 'assets', 'README.md'), `# Store 1D/2D/3D diagrams for ${title} here\n`, 'utf-8'),
+      ]);
+
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, folder, relPath: `${folder}/01-${slugify(title)}.md`, index: indexData });
+      return;
+    }
+
+    if (pathname === '/api/pattern' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const relPath = body.topicPath || '';
+      const subtopic = (body.subtopic || 'General Patterns').trim();
+      const patternTitle = (body.patternTitle || '').trim();
+      const cue = (body.cue || '').trim();
+      const question = (body.question || '').trim();
+      const trick = (body.trick || '').trim();
+      const trap = (body.trap || '').trim();
+      const tags = (body.tags || '#revise').trim();
+
+      if (!relPath || !patternTitle) {
+        sendJson(res, 400, { error: 'topicPath and patternTitle are required' });
+        return;
+      }
+
+      const target = safeResolve(NOTEBOOK_DIR, relPath);
+      let md = await fs.readFile(target, 'utf-8');
+      md = md.replace(/\*\(No mock questions added to this chapter yet\. Share a mock test or paste a question to file it here\.\)\*\r?\n?/, '');
+
+      // Append-only surgical insertion (Zero-Rewrite Rule)
+      const patternBlock = `
+### Pattern: ${patternTitle} ${tags.split(/\s+/).filter(Boolean).map((t) => `\`${t.startsWith('#') ? t : '#' + t}\``).join(' ')}
+${cue ? `- **How to spot it:** ${cue}\n` : ''}${question ? `- **Example Question:** ${question}\n` : ''}
+<details>
+<summary>Show Solution & 10-sec Trick</summary>
+
+1. **Fastest Method:** ${trick || 'Add shortcut here.'}
+${trap ? `2. **Trap Alert (\`#trap\`):** ${trap}\n` : ''}
+</details>
+`;
+
+      const subtopicHeader = `## ${subtopic}`;
+      const idx = md.indexOf(subtopicHeader);
+      if (idx !== -1) {
+        // Insert before next "## " heading or at end of file
+        const afterHeader = idx + subtopicHeader.length;
+        const nextSection = md.slice(afterHeader).search(/\n##\s+/);
+        if (nextSection === -1) {
+          md = md.trimEnd() + '\n' + patternBlock;
+        } else {
+          const insertPos = afterHeader + nextSection;
+          md = md.slice(0, insertPos).trimEnd() + '\n' + patternBlock + md.slice(insertPos);
+        }
+      } else {
+        md = md.trimEnd() + `\n\n---\n\n${subtopicHeader}\n` + patternBlock;
+      }
+
+      await fs.writeFile(target, md, 'utf-8');
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, path: relPath, content: md, index: indexData });
+      return;
+    }
+
+    if (pathname === '/api/export' && req.method === 'GET') {
+      const folder = url.searchParams.get('chapter') || '';
+      const chDir = safeResolve(NOTEBOOK_DIR, folder);
+      const files = (await fs.readdir(chDir)).filter((f) => f.endsWith('.md')).sort();
+      const sections = [];
+      for (const f of files) {
+        const raw = await fs.readFile(path.join(chDir, f), 'utf-8');
+        const md = await inlineChapterAssets(chDir, raw);
+        sections.push({ file: f, md });
+      }
+
+      // Inline vendor JS/CSS for 100% offline first-open rendering
+      const [katexCss, katexJs, autoRenderJs, markedJs] = await Promise.all([
+        fs.readFile(path.join(VENDOR_DIR, 'katex.min.css'), 'utf-8'),
+        fs.readFile(path.join(VENDOR_DIR, 'katex.min.js'), 'utf-8'),
+        fs.readFile(path.join(VENDOR_DIR, 'auto-render.min.js'), 'utf-8'),
+        fs.readFile(path.join(VENDOR_DIR, 'marked.min.js'), 'utf-8'),
+      ]);
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${folder} — TGT Math Offline Notes</title>
+  <style>${katexCss}</style>
+  <style>
+    :root { --bg: #0b1120; --card: #111827; --border: #1f2937; --text: #e5e7eb; --accent: #38bdf8; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); max-width: 900px; margin: 0 auto; padding: 18px; line-height: 1.65; }
+    h1, h2, h3 { color: var(--accent); margin-top: 1.4em; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.95rem; }
+    th, td { border: 1px solid #334155; padding: 9px 11px; text-align: left; }
+    th { background: #1e293b; color: #7dd3fc; }
+    details { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+    summary { cursor: pointer; font-weight: 600; color: #6ee7b7; }
+    .diagram-box { margin: 16px 0; text-align: center; }
+    .diagram-box svg, .diagram-box img { max-width: 100%; height: auto; border-radius: 8px; }
+    section { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 28px; }
+    code { background: #1e293b; padding: 2px 6px; border-radius: 4px; color: #fbbf24; font-size: 0.9em; }
+    .trick-card { background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
+    .trick-row { border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+    .trick-rule { background: rgba(56, 189, 248, 0.14); border-left: 3px solid #38bdf8; }
+    .trick-example { background: #1e293b; border-left: 3px solid #34d399; }
+    .trick-trap { background: rgba(248, 113, 113, 0.12); border-left: 3px solid #f87171; }
+    .trick-label { display: inline-block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; margin-right: 8px; background: #38bdf8; color: #082f49; }
+    .trick-example .trick-label { background: #34d399; color: #064e3b; }
+    .trick-trap .trick-label { background: #f87171; color: #450a0a; }
+    @media (max-width: 640px) { body { padding: 12px; font-size: 0.95rem; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>${markedJs}</script>
+  <script>${katexJs}</script>
+  <script>${autoRenderJs}</script>
+  <script>
+    const sections = ${JSON.stringify(sections)};
+    const app = document.getElementById('app');
+    function parseSafeMd(raw) {
+      const blocks = [];
+      const stash = (m) => { blocks.push(m); return '%%MATH_' + (blocks.length - 1) + '%%'; };
+      let s = raw.replace(/\$\$[\s\S]+?\$\$/g, stash).replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stash);
+      let h = marked.parse(s);
+      return h.replace(/%%MATH_(\d+)%%/g, (_, i) => blocks[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+    }
+    app.innerHTML = sections.map(s => '<section>' + parseSafeMd(s.md) + '</section>').join('');
+    app.querySelectorAll('table').forEach(t => {
+      const w = document.createElement('div');
+      w.className = 'table-wrap';
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    });
+    renderMathInElement(app, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}] });
+  </script>
+</body>
+</html>`;
+
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${folder}.html"`,
+      });
+      res.end(html);
+      return;
+    }
+
+    if (pathname.startsWith('/notebook-assets/')) {
+      const rel = pathname.replace('/notebook-assets/', '');
+      const target = safeResolve(NOTEBOOK_DIR, rel);
+      const ext = path.extname(target).toLowerCase();
+      const data = await fs.readFile(target);
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      res.end(data);
+      return;
+    }
+
+    const relPublic = pathname === '/' ? 'index.html' : pathname;
+    const targetPublic = safeResolve(PUBLIC_DIR, relPublic);
+    const ext = path.extname(targetPublic).toLowerCase();
+    const content = await fs.readFile(targetPublic);
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.end(content);
+  } catch (err) {
+    sendJson(res, 500, { error: err.message });
+  }
+});
+
+buildIndex().then(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`TGT Math Notebook App running at http://0.0.0.0:${PORT}`);
+  });
+});

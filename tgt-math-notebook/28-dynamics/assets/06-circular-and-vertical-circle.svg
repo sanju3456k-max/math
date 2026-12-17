@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 240" width="430" height="240">
+  <text x="215" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Circular Motion: Radial vs. Tangential &amp; Vertical Circle</text>
+
+  <!-- Left: General Circular Motion -->
+  <circle cx="115" cy="132" r="62" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4"/>
+  <circle cx="115" cy="132" r="3" fill="#94a3b8"/>
+  <text x="108" y="146" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10">O</text>
+
+  <!-- Particle at top-right (159, 88) -->
+  <circle cx="159" cy="88" r="5" fill="#38bdf8"/>
+  <!-- Radial a_r -->
+  <line x1="159" y1="88" x2="128" y2="119" stroke="#f87171" stroke-width="2"/>
+  <polygon points="124,123 132,120 127,115" fill="#f87171"/>
+  <text x="148" y="122" fill="#f87171" font-family="Inter, sans-serif" font-size="10" font-weight="700">a_r = v²/r</text>
+
+  <!-- Tangential a_t -->
+  <line x1="159" y1="88" x2="188" y2="117" stroke="#34d399" stroke-width="2"/>
+  <polygon points="192,121 189,113 184,118" fill="#34d399"/>
+  <text x="190" y="96" fill="#34d399" font-family="Inter, sans-serif" font-size="10" font-weight="700">a_t = dv/dt</text>
+
+  <!-- Right: Vertical Circle Critical Speeds -->
+  <circle cx="325" cy="132" r="62" fill="none" stroke="#a855f7" stroke-width="2"/>
+  <circle cx="325" cy="132" r="3" fill="#94a3b8"/>
+
+  <!-- Bottom -->
+  <circle cx="325" cy="194" r="5" fill="#fbbf24"/>
+  <text x="325" y="214" fill="#fbbf24" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Bottom: v ≥ √(5gr)</text>
+
+  <!-- Mid -->
+  <circle cx="387" cy="132" r="5" fill="#38bdf8"/>
+  <text x="378" y="120" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="10" font-weight="700" text-anchor="end">Mid: √(3gr)</text>
+
+  <!-- Top -->
+  <circle cx="325" cy="70" r="5" fill="#34d399"/>
+  <text x="325" y="58" fill="#34d399" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Top: v ≥ √(gr)</text>
+</svg>

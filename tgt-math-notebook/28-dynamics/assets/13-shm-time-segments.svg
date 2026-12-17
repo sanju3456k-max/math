@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190" width="460" height="190">
+  <text x="230" y="22" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">SHM Time Distribution: Inner Half (T/12) vs. Outer Half (T/6)</text>
+
+  <!-- Main axis -->
+  <line x1="55" y1="90" x2="405" y2="90" stroke="#64748b" stroke-width="2.2"/>
+  <line x1="65" y1="72" x2="65" y2="108" stroke="#34d399" stroke-width="2.2"/>
+  <line x1="230" y1="72" x2="230" y2="108" stroke="#38bdf8" stroke-width="2.2"/>
+  <line x1="395" y1="72" x2="395" y2="108" stroke="#f87171" stroke-width="2.2"/>
+
+  <!-- Position labels -->
+  <text x="65" y="58" fill="#34d399" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">Mean O (x = 0)</text>
+  <text x="230" y="58" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">Mid (x = a/2)</text>
+  <text x="395" y="58" fill="#f87171" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">Extreme A (x = a)</text>
+
+  <!-- Segment timings -->
+  <rect x="70" y="98" width="155" height="32" rx="6" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="147" y="118" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">t₁ = T/12 (Faster)</text>
+
+  <rect x="235" y="98" width="155" height="32" rx="6" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="312" y="118" fill="#fbbf24" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">t₂ = T/6 = 2t₁ (Slower)</text>
+
+  <!-- Total bar -->
+  <line x1="65" y1="150" x2="395" y2="150" stroke="#94a3b8" stroke-width="1.5"/>
+  <polygon points="65,150 73,146 73,154" fill="#94a3b8"/>
+  <polygon points="395,150 387,146 387,154" fill="#94a3b8"/>
+  <text x="230" y="170" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="middle">Quarter Cycle (O → A): Total Time = T/4 (Note: t₂ = 2t₁)</text>
+</svg>

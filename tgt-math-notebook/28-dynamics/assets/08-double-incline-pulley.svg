@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 250" width="440" height="250">
+  <text x="220" y="24" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Double Smooth Incline (m₁ on α, m₂ on β)</text>
+
+  <!-- Double Incline Wedge: left (40,210), apex (220,86), right (400,210) -->
+  <polygon points="40,210 400,210 220,86" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+  <path d="M 86,210 A 46,46 0 0,0 78,184" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+  <text x="96" y="201" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">α</text>
+  <path d="M 354,210 A 46,46 0 0,1 362,184" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+  <text x="338" y="201" fill="#fbbf24" font-family="Inter, sans-serif" font-size="12" font-weight="700">β</text>
+
+  <!-- Pulley at apex (220, 74) -->
+  <line x1="220" y1="86" x2="220" y2="74" stroke="#94a3b8" stroke-width="2.5"/>
+  <circle cx="220" cy="70" r="13" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+  <circle cx="220" cy="70" r="2.5" fill="#38bdf8"/>
+
+  <!-- Strings -->
+  <line x1="138" y1="128" x2="212" y2="60" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="228" y1="60" x2="302" y2="128" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Mass m1 on left incline (angle ~ -34.5 deg) -->
+  <g transform="translate(132,146) rotate(-34.5)">
+    <rect x="-20" y="-26" width="40" height="26" rx="4" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="2"/>
+    <text x="0" y="-9" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">m₁</text>
+    <!-- T up -->
+    <line x1="20" y1="-13" x2="62" y2="-13" stroke="#34d399" stroke-width="2"/>
+    <polygon points="68,-13 60,-17 60,-9" fill="#34d399"/>
+    <text x="46" y="-21" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700">T</text>
+    <!-- m1 g sin α down -->
+    <line x1="-20" y1="-13" x2="-66" y2="-13" stroke="#f87171" stroke-width="2"/>
+    <polygon points="-72,-13 -64,-17 -64,-9" fill="#f87171"/>
+    <text x="-52" y="-21" fill="#f87171" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">m₁g sin α</text>
+  </g>
+
+  <!-- Mass m2 on right incline (angle ~ +34.5 deg) -->
+  <g transform="translate(308,146) rotate(34.5)">
+    <rect x="-20" y="-26" width="40" height="26" rx="4" fill="#a855f7" fill-opacity="0.24" stroke="#a855f7" stroke-width="2"/>
+    <text x="0" y="-9" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">m₂</text>
+    <!-- T up -->
+    <line x1="-20" y1="-13" x2="-62" y2="-13" stroke="#34d399" stroke-width="2"/>
+    <polygon points="-68,-13 -60,-17 -60,-9" fill="#34d399"/>
+    <text x="-46" y="-21" fill="#34d399" font-family="Inter, sans-serif" font-size="11" font-weight="700" text-anchor="end">T</text>
+    <!-- m2 g sin β down -->
+    <line x1="20" y1="-13" x2="66" y2="-13" stroke="#f87171" stroke-width="2"/>
+    <polygon points="72,-13 64,-17 64,-9" fill="#f87171"/>
+    <text x="52" y="-21" fill="#f87171" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">m₂g sin β</text>
+  </g>
+</svg>
