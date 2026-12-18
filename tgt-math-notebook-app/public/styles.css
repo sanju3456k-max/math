@@ -941,6 +941,11 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 }
 .qp-filter-group { display: flex; flex-direction: column; gap: 4px; }
 .qp-filter-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+.qp-search-input {
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; outline: none; min-width: 150px;
+}
+.qp-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .qp-filter-select {
   background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
   border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; font-weight: 500; cursor: pointer;
@@ -969,7 +974,15 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   font-size: 0.93rem;
   color: var(--text);
 }
-.qp-opt { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.qp-opt {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+  padding: 5px 8px; text-align: left; color: var(--text); font: inherit; cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.qp-opt:hover { background: var(--surface-subtle); border-color: var(--border); }
+.qp-opt.is-correct { background: rgba(52, 211, 153, 0.16); border-color: var(--green); }
+.qp-opt.is-wrong { background: rgba(248, 113, 113, 0.16); border-color: var(--red); }
 .qp-opt strong { color: var(--heading-2); font-weight: 600; }
 .qp-sol {
   margin: 2px 0 0 26px !important;
@@ -1104,6 +1117,13 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
     gap: 3pt 10pt !important;
     font-size: 8.2pt !important;
     margin-top: 3pt !important;
+  }
+  body.is-qbank .qp-opt,
+  body.is-qbank .qp-opt.is-correct,
+  body.is-qbank .qp-opt.is-wrong {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
   }
   body.is-qbank .qp-print-key:not(.hidden) {
     display: block !important;

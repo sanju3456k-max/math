@@ -102,7 +102,7 @@ async function buildIndex() {
         relPath: `${dir.name}/${file}`,
         title: titleMatch ? titleMatch[1].trim() : file,
         isFlashTable: file.startsWith('00-'),
-        isQuestionBank: file === '99-question-bank.md',
+        isQuestionBank: file === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(file),
         tags,
         headings: extractHeadings(content),
         updatedAt: String(mtime),
@@ -421,20 +421,44 @@ async function mirrorExternalImagesLocal(relPath, content) {
 
     if (pathname === '/api/topic' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
-      const folder = body.chapterFolder || '';
+      const folder = body.chapterFolder || body.chapter || '';
       const title = (body.title || '').trim();
+      const type = String(body.type || 'topic').toLowerCase();
       if (!folder || !title) {
         sendJson(res, 400, { error: 'chapterFolder and title are required' });
         return;
       }
       const chDir = safeResolve(NOTEBOOK_DIR, folder);
-      const existing = (await fs.readdir(chDir)).filter((f) => /^\d{2}-.*\.md$/.test(f));
-      const maxNum = existing.reduce((max, f) => Math.max(max, parseInt(f.slice(0, 2), 10) || 0), 0);
-      const nextNum = String(maxNum + 1).padStart(2, '0');
-      const fileName = `${nextNum}-${slugify(title)}.md`;
-      const relPath = `${folder}/${fileName}`;
+      let fileName = '';
+      let content = '';
+      if (type === 'qbank') {
+        const existingQb = (await fs.readdir(chDir)).filter((f) => /^(9\d)-.*\.md$/.test(f));
+        const usedNums = new Set(existingQb.map((f) => parseInt(f.slice(0, 2), 10)));
+        let num = 90;
+        while (usedNums.has(num) && num < 99) num++;
+        const prefix = String(num).padStart(2, '0');
+        fileName = `${prefix}-${slugify(title)}-qbank.md`;
+        content = `Title: ${title}
+Topic: 
+Time: 25
 
-      const content = `# ${nextNum} — ${title}
+Q1
+Topic: 
+Subtopic: 
+Question: Sample parameterized question: find $\{a: 2 to 9\} + \{b: 10 to 20 step 2\}$.
+A: {a + b}
+B: {a + b + 2}
+C: {a + b - 2}
+D: {a * b}
+Correct: A
+Explanation: Direct sum is $\{a\} + \{b\} = \{a + b\}$.
+`;
+      } else {
+        const existing = (await fs.readdir(chDir)).filter((f) => /^\d{2}-.*\.md$/.test(f) && parseInt(f.slice(0, 2), 10) < 90);
+        const maxNum = existing.reduce((max, f) => Math.max(max, parseInt(f.slice(0, 2), 10) || 0), 0);
+        const nextNum = String(maxNum + 1).padStart(2, '0');
+        fileName = `${nextNum}-${slugify(title)}.md`;
+        content = `# ${nextNum} — ${title}
 
 > **Chapter:** ${folder}  
 > **Tags:** \`#revise\`
@@ -455,6 +479,8 @@ async function mirrorExternalImagesLocal(relPath, content) {
 - **Rule:** State the 10-second rule or formula here.
 - **Example:** Quick solved example in 1–2 lines.
 `;
+      }
+      const relPath = `${folder}/${fileName}`;
 
       await fs.writeFile(path.join(chDir, fileName), content, 'utf-8');
       const indexData = await buildIndex();

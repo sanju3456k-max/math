@@ -99,7 +99,7 @@ async function upsertNote(db, relPath, content) {
   const titleMatch = content.match(/^#\s+(.+)$/m);
   const title = titleMatch ? titleMatch[1].trim() : file;
   const isFlash = file.startsWith('00-') ? 1 : 0;
-  const isQbank = file === '99-question-bank.md' ? 1 : 0;
+  const isQbank = (file === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(file)) ? 1 : 0;
   const tags = JSON.stringify(extractTags(content));
   const headings = JSON.stringify(extractHeadings(content));
   const now = new Date().toISOString();
@@ -357,18 +357,34 @@ async function mirrorExternalImages(db, env, relPath, content) {
       const chapter = String(body.chapter || '').trim();
       const title = String(body.title || '').trim();
       if (!chapter || !title) return json({ error: 'chapter and title required' }, 400);
+      const type = String(body.type || 'topic').toLowerCase();
       const { results } = await db
         .prepare('SELECT path FROM notes WHERE chapter = ?')
         .bind(chapter)
         .all();
-      const maxNum = results.reduce((m, r) => {
-        const f = r.path.split('/').pop() || '';
-        const n = parseInt(f.slice(0, 2), 10);
-        return !Number.isNaN(n) && n < 90 ? Math.max(m, n) : m;
-      }, 0);
-      const prefix = String(maxNum + 1).padStart(2, '0');
-      const relPath = `${chapter}/${prefix}-${slugify(title)}.md`;
-      const content = `# ${prefix} — ${title}\n\n> **Chapter:** ${chapter}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
+      let relPath = '';
+      let content = '';
+      if (type === 'qbank') {
+        const usedNums = new Set(
+          results
+            .map((r) => parseInt((r.path.split('/').pop() || '').slice(0, 2), 10))
+            .filter((n) => !Number.isNaN(n) && n >= 90 && n < 99)
+        );
+        let num = 90;
+        while (usedNums.has(num) && num < 99) num++;
+        const prefix = String(num).padStart(2, '0');
+        relPath = `${chapter}/${prefix}-${slugify(title)}-qbank.md`;
+        content = `Title: ${title}\nTopic: \nTime: 25\n\nQ1\nTopic: \nSubtopic: \nQuestion: Sample parameterized question: find {a: 2 to 9} + {b: 10 to 20 step 2}.\nA: {a + b}\nB: {a + b + 2}\nC: {a + b - 2}\nD: {a * b}\nCorrect: A\nExplanation: Direct sum is {a} + {b} = {a + b}.\n`;
+      } else {
+        const maxNum = results.reduce((m, r) => {
+          const f = r.path.split('/').pop() || '';
+          const n = parseInt(f.slice(0, 2), 10);
+          return !Number.isNaN(n) && n < 90 ? Math.max(m, n) : m;
+        }, 0);
+        const prefix = String(maxNum + 1).padStart(2, '0');
+        relPath = `${chapter}/${prefix}-${slugify(title)}.md`;
+        content = `# ${prefix} — ${title}\n\n> **Chapter:** ${chapter}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
+      }
       await upsertNote(db, relPath, content);
       const indexData = await buildIndexFromD1(db);
       return json({ ok: true, relPath, index: indexData });

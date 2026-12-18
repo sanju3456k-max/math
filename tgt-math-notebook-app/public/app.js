@@ -373,6 +373,174 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
     return `%%MATH_BLOCK_${idx}%%`;
   };
 
+function gcdNum(a, b) {
+  a = Math.abs(Math.round(a));
+  b = Math.abs(Math.round(b));
+  while (b) { const t = b; b = a % b; a = t; }
+  return a || 1;
+}
+
+function lcmNum(a, b) {
+  if (!a || !b) return 0;
+  return Math.abs(Math.round(a * b)) / gcdNum(a, b);
+}
+
+function factorialNum(n) {
+  n = Math.floor(n);
+  if (n < 0 || n > 18) return NaN;
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function formatFractionLatex(num, den) {
+  const n0 = Math.round(num);
+  const d0 = Math.round(den);
+  if (!Number.isFinite(n0) || !Number.isFinite(d0) || d0 === 0) return '0';
+  const sign = d0 < 0 ? -1 : 1;
+  const n1 = n0 * sign;
+  const d1 = Math.abs(d0);
+  const g = gcdNum(n1, d1);
+  const n = n1 / g;
+  const d = d1 / g;
+  if (d === 1) return String(n);
+  return `\\frac{${n}}{${d}}`;
+}
+
+function isInsideInlineMath(str, idx) {
+  let count = 0;
+  for (let i = 0; i < idx; i++) {
+    if (str[i] === '$' && str[i - 1] !== '\\') count++;
+  }
+  return count % 2 === 1;
+}
+
+function resolveElevateBlock(rawBlock) {
+  const vars = {};
+  let text = String(rawBlock || '');
+
+  // 1. Pre-extract constraint hints like (#k = 1..4) or (#k = 1..4 step 1)
+  text = text.replace(/\s*\(#([a-zA-Z_]\w*)\s*=\s*(-?\d+(?:\.\d+)?)\s*\.\.\s*(-?\d+(?:\.\d+)?)(?:\s+step\s+(-?\d+(?:\.\d+)?))?\)/gi, (_, name, minS, maxS, stepS) => {
+    const min = Number(minS);
+    const max = Number(maxS);
+    const step = stepS ? Number(stepS) : 1;
+    const vals = [];
+    for (let v = min; v <= max + 1e-9; v += step) vals.push(Number(v.toFixed(6)));
+    if (vals.length && vars[name] === undefined) {
+      vars[name] = vals[Math.floor(Math.random() * vals.length)];
+    }
+    return '';
+  });
+
+  // 2. Replace variable declarations: {v: min to max [step S] [even|odd]} and {v in {a, b, c}}
+  const replaceDecls = (s) => {
+    s = s.replace(/\{([a-zA-Z_]\w*)\s*(?:in|:)\s*\{([^}]+)\}\}/gi, (full, name, listStr) => {
+      const items = listStr.split(',').map((x) => x.trim()).filter(Boolean);
+      if (!items.length) return full;
+      if (vars[name] === undefined) {
+        const pick = items[Math.floor(Math.random() * items.length)];
+        const num = Number(pick);
+        vars[name] = Number.isFinite(num) && pick !== '' ? num : pick;
+      }
+      return String(vars[name]);
+    });
+
+    s = s.replace(/\{([a-zA-Z_]\w*)\s*:\s*(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)(?:\s+step\s+(-?\d+(?:\.\d+)?))?(?:\s+(even|odd))?\}/gi, (full, name, minS, maxS, stepS, parity) => {
+      const min = Number(minS);
+      const max = Number(maxS);
+      const step = stepS ? Number(stepS) : 1;
+      if (step <= 0 || max < min) return full;
+      const vals = [];
+      for (let v = min; v <= max + 1e-9; v += step) {
+        const rounded = Number(v.toFixed(6));
+        if (parity && parity.toLowerCase() === 'even' && Math.abs(rounded % 2) !== 0) continue;
+        if (parity && parity.toLowerCase() === 'odd' && Math.abs(rounded % 2) !== 1) continue;
+        vals.push(rounded);
+      }
+      if (!vals.length) return full;
+      if (vars[name] === undefined) {
+        vars[name] = vals[Math.floor(Math.random() * vals.length)];
+      }
+      return String(vars[name]);
+    });
+    return s;
+  };
+
+  text = replaceDecls(text);
+
+  // 3. Evaluate safe expressions inside {...} (skipping LaTeX braces like \frac{...}, ^{...}, _{...})
+  const evalExpr = (expr) => {
+    const clean = expr.trim();
+    if (!clean) return null;
+    if (!/^[a-zA-Z0-9_+\-*/%().,\s]+$/.test(clean)) return null;
+    const fnNames = new Set(['fraction', 'gcd', 'lcm', 'sqrt', 'abs', 'pow', 'round', 'floor', 'ceil', 'min', 'max', 'factorial']);
+    const tokens = clean.match(/[a-zA-Z_]\w*/g) || [];
+    for (const tk of tokens) {
+      if (!fnNames.has(tk) && vars[tk] === undefined) return null;
+    }
+    if (tokens.length === 0 && !/[+\-*/%^()]/.test(clean)) return null;
+    try {
+      const argNames = [...Object.keys(vars), 'fraction', 'gcd', 'lcm', 'sqrt', 'abs', 'pow', 'round', 'floor', 'ceil', 'min', 'max', 'factorial'];
+      const argVals = [
+        ...Object.values(vars),
+        formatFractionLatex,
+        gcdNum,
+        lcmNum,
+        Math.sqrt,
+        Math.abs,
+        Math.pow,
+        Math.round,
+        Math.floor,
+        Math.ceil,
+        Math.min,
+        Math.max,
+        factorialNum,
+      ];
+      const fn = new Function(...argNames, `"use strict"; return (${clean});`);
+      const res = fn(...argVals);
+      if (typeof res === 'number') {
+        if (!Number.isFinite(res)) return null;
+        return Number.isInteger(res) ? String(res) : String(Number(res.toFixed(4)));
+      }
+      if (typeof res === 'string') return res;
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '{' && i > 0 && /[\\^_{]/.test(text[i - 1])) {
+      out += text[i++];
+      continue;
+    }
+    if (text[i] === '{') {
+      let depth = 1;
+      let j = i + 1;
+      while (j < text.length && depth > 0) {
+        if (text[j] === '{') depth++;
+        else if (text[j] === '}') depth--;
+        j++;
+      }
+      if (depth === 0) {
+        const inner = text.slice(i + 1, j - 1);
+        const evaluated = evalExpr(inner);
+        if (evaluated !== null) {
+          const needsDollar = evaluated.includes('\\frac') && !isInsideInlineMath(out, out.length);
+          out += needsDollar ? `$${evaluated}$` : evaluated;
+          i = j;
+          continue;
+        }
+      }
+    }
+    out += text[i++];
+  }
+
+  return { text: out, hasVars: Object.keys(vars).length > 0 };
+}
+
   // Detect Elevate-style Question Bank blocks (supports both A) and A: option formats)
   const hasElevateQuestions = /(?:^|\n)\s*Q(?:uestion)?\s*\d+\b/im.test(md) &&
     /(?:^|\n)\s*A[):]\s+/m.test(md) && /(?:^|\n)\s*B[):]\s+/m.test(md);
@@ -408,10 +576,13 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
             .replace(/%%MATH_BLOCK_(\d+)%%/g, (_, i) => mathBlocks[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
         : '';
 
+      let paperHasVars = false;
       const topicSet = new Set();
       const subtopicSet = new Set();
-      const parsedCards = rawBlocks.map((block, idx) => {
-        const lines = block.split(/\r?\n/);
+      const buildParsedCards = (blocks) => blocks.map((rawBlock, idx) => {
+        const resolved = resolveElevateBlock(rawBlock);
+        if (resolved.hasVars) paperHasVars = true;
+        const lines = resolved.text.split(/\r?\n/);
         let qNum = `Q${idx + 1}`;
         let topic = '';
         let subtopic = '';
@@ -455,7 +626,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         if (subtopic) subtopicSet.add(subtopic);
 
         const optsHtml = options.map((o) => `
-          <span class="qp-opt"><strong>(${escapeHtml(o.key)})</strong> ${parseMdSpan(o.text)}</span>
+          <button type="button" class="qp-opt" data-opt-key="${escapeHtml(o.key)}"><strong>(${escapeHtml(o.key)})</strong> <span>${parseMdSpan(o.text)}</span></button>
         `).join('');
 
         const ansBlock = (correct || explanation.length || hint) ? `
@@ -474,9 +645,10 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           topic,
           subtopic,
           correct,
+          searchText: `${qTextLines.join(' ')} ${topic} ${subtopic}`.toLowerCase(),
           explanationHtml: explanation.length ? parseMdSpan(explanation.join(' ')) : '',
           html: `
-            <div class="qp-item" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}">
+            <div class="qp-item" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}" data-correct="${escapeHtml(correct)}" data-search="${escapeHtml(`${qTextLines.join(' ')} ${topic} ${subtopic}`.toLowerCase())}">
               <div class="qp-stem">
                 <span class="qp-num">${escapeHtml(qNum)}.</span>
                 <div class="qp-stmt">${parseMdSpan(qTextLines.join(' '))}</div>
@@ -488,11 +660,13 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         };
       });
 
+      let parsedCards = buildParsedCards(rawBlocks);
       const hasFilters = topicSet.size > 0 || subtopicSet.size > 0;
       const controlsHtml = `
         <div class="qp-controls">
           <div class="qp-controls-left">
             <span class="qp-count-badge" id="qpCountBadge">${parsedCards.length} Questions</span>
+            <input type="search" class="qp-search-input" id="qpSearchInput" placeholder="Search questions..." aria-label="Search questions" />
             ${hasFilters ? `
               <div class="qp-filter-wrap">
                 <button type="button" class="btn btn-ghost qp-filter-btn" id="qpFilterBtn">
@@ -524,6 +698,9 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
             ` : ''}
           </div>
           <div class="qp-controls-right">
+            ${paperHasVars ? `<button type="button" class="btn btn-ghost" id="qpRegenBtn" title="Generate new random variable values">New Variant</button>` : ''}
+            <button type="button" class="btn btn-ghost" id="qpShuffleBtn" title="Shuffle question order">Shuffle</button>
+            <button type="button" class="btn btn-ghost" id="qpToggleAllSolBtn" title="Show or hide all answers">Show Answers</button>
             <select class="qp-filter-select" id="qpPrintMode" aria-label="Print Answer Key Mode" title="Print Answer Key Option">
               <option value="none">Print: Question Paper Only</option>
               <option value="key">Print: + Answer Key Table</option>
@@ -545,7 +722,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           </div>
           ${introHtml ? `<div class="qp-intro">${introHtml}</div>` : ''}
           ${controlsHtml}
-          <div class="qp-list">${parsedCards.map((c) => c.html).join('')}</div>
+          <div class="qp-list" id="qpList">${parsedCards.map((c) => c.html).join('')}</div>
           <div class="qp-print-key hidden" id="qpPrintKey"></div>
         </div>
       `;
@@ -553,6 +730,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
       const filterBtn = container.querySelector('#qpFilterBtn');
       const filterPanel = container.querySelector('#qpFilterPanel');
       const filterLabel = container.querySelector('#qpFilterLabel');
+      const searchInput = container.querySelector('#qpSearchInput');
       const tSel = container.querySelector('#qpTopicFilter');
       const sSel = container.querySelector('#qpSubtopicFilter');
       const clearBtn = container.querySelector('#qpClearFilterBtn');
@@ -561,6 +739,30 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
       const printModeSel = container.querySelector('#qpPrintMode');
       const printKeyEl = container.querySelector('#qpPrintKey');
       const qpPrintBtn = container.querySelector('#qpPrintBtn');
+      const regenBtn = container.querySelector('#qpRegenBtn');
+      const shuffleBtn = container.querySelector('#qpShuffleBtn');
+      const toggleAllBtn = container.querySelector('#qpToggleAllSolBtn');
+      const qpListEl = container.querySelector('#qpList');
+
+      const wireOptionPractice = () => {
+        container.querySelectorAll('.qp-item').forEach((item) => {
+          const correctKey = (item.dataset.correct || '').trim().toUpperCase();
+          item.querySelectorAll('.qp-opt').forEach((btn) => {
+            btn.onclick = () => {
+              if (!correctKey) return;
+              const picked = (btn.dataset.optKey || '').trim().toUpperCase();
+              item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-correct', 'is-wrong'));
+              if (picked === correctKey) {
+                btn.classList.add('is-correct');
+              } else {
+                btn.classList.add('is-wrong');
+                const rightBtn = item.querySelector(`.qp-opt[data-opt-key="${correctKey}"]`);
+                if (rightBtn) rightBtn.classList.add('is-correct');
+              }
+            };
+          });
+        });
+      };
 
       const updatePrintKey = () => {
         if (!printKeyEl || !printModeSel) return;
@@ -572,7 +774,8 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         }
         const tv = tSel ? tSel.value : '';
         const sv = sSel ? sSel.value : '';
-        const visible = parsedCards.filter((c) => (!tv || c.topic === tv) && (!sv || c.subtopic === sv));
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        const visible = parsedCards.filter((c) => (!tv || c.topic === tv) && (!sv || c.subtopic === sv) && (!q || c.searchText.includes(q)));
         const keyCells = visible.map((c) => `<div class="qp-key-cell"><strong>${escapeHtml(c.qNum)}:</strong> ${escapeHtml(c.correct || '—')}</div>`).join('');
         const expItems = modeVal === 'key-exp'
           ? `<div class="qp-key-exps"><h3>Explanations</h3>${visible.map((c) => `<div class="qp-key-exp-item"><strong>${escapeHtml(c.qNum)} (${escapeHtml(c.correct || '—')}):</strong> ${c.explanationHtml || '—'}</div>`).join('')}</div>`
@@ -588,11 +791,13 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
       const applyQpFilter = () => {
         const tv = tSel ? tSel.value : '';
         const sv = sSel ? sSel.value : '';
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
         let shown = 0;
         container.querySelectorAll('.qp-item').forEach((item) => {
           const matchT = !tv || item.dataset.topic === tv;
           const matchS = !sv || item.dataset.subtopic === sv;
-          const ok = matchT && matchS;
+          const matchQ = !q || (item.dataset.search || '').includes(q);
+          const ok = matchT && matchS && matchQ;
           item.classList.toggle('hidden', !ok);
           if (ok) shown++;
         });
@@ -605,6 +810,57 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         updatePrintKey();
       };
 
+      wireOptionPractice();
+
+      if (regenBtn && qpListEl) {
+        regenBtn.onclick = () => {
+          parsedCards = buildParsedCards(rawBlocks);
+          qpListEl.innerHTML = parsedCards.map((c) => c.html).join('');
+          wireOptionPractice();
+          applyQpFilter();
+          if (window.renderMathInElement) {
+            window.renderMathInElement(qpListEl, {
+              delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+              throwOnError: false,
+            });
+          }
+          showToast('Generated new question variant');
+        };
+      }
+
+      if (shuffleBtn && qpListEl) {
+        shuffleBtn.onclick = () => {
+          for (let k = parsedCards.length - 1; k > 0; k--) {
+            const r = Math.floor(Math.random() * (k + 1));
+            [parsedCards[k], parsedCards[r]] = [parsedCards[r], parsedCards[k]];
+          }
+          parsedCards = parsedCards.map((c, idx) => ({
+            ...c,
+            qNum: `Q${idx + 1}`,
+            html: c.html.replace(/<span class="qp-num">[^<]+<\/span>/, `<span class="qp-num">Q${idx + 1}.</span>`),
+          }));
+          qpListEl.innerHTML = parsedCards.map((c) => c.html).join('');
+          wireOptionPractice();
+          applyQpFilter();
+          if (window.renderMathInElement) {
+            window.renderMathInElement(qpListEl, {
+              delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+              throwOnError: false,
+            });
+          }
+          showToast('Questions shuffled');
+        };
+      }
+
+      if (toggleAllBtn) {
+        let allOpen = false;
+        toggleAllBtn.onclick = () => {
+          allOpen = !allOpen;
+          container.querySelectorAll('.qp-sol').forEach((d) => { d.open = allOpen; });
+          toggleAllBtn.textContent = allOpen ? 'Hide Answers' : 'Show Answers';
+        };
+      }
+
       if (filterBtn && filterPanel) {
         filterBtn.onclick = (e) => {
           e.stopPropagation();
@@ -613,12 +869,14 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         filterPanel.onclick = (e) => e.stopPropagation();
         document.addEventListener('click', () => filterPanel.classList.add('hidden'), { once: false });
       }
+      if (searchInput) searchInput.oninput = applyQpFilter;
       if (tSel) tSel.onchange = applyQpFilter;
       if (sSel) sSel.onchange = applyQpFilter;
       if (clearBtn) {
         clearBtn.onclick = () => {
           if (tSel) tSel.value = '';
           if (sSel) sSel.value = '';
+          if (searchInput) searchInput.value = '';
           applyQpFilter();
         };
       }
@@ -1924,6 +2182,7 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
         <button class="btn btn-ghost" id="folderHomeBtn">← Home</button>
         <button class="btn btn-ghost" id="folderIndexBtn">Index</button>
         <button class="btn btn-ghost" id="folderTricksBtn">All Tricks</button>
+        <button class="btn btn-ghost" id="folderNewQbankBtn">+ New Q-Bank</button>
         <button class="btn btn-primary" id="folderNewTopicBtn">+ New Topic</button>
       </div>
     </div>
@@ -1960,6 +2219,27 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
   if (fIdx) fIdx.onclick = () => loadChapterIndex(ch.folder);
   const fTricks = document.getElementById('folderTricksBtn');
   if (fTricks) fTricks.onclick = () => loadChapterTricks(ch.folder);
+  const fNewQb = document.getElementById('folderNewQbankBtn');
+  if (fNewQb) fNewQb.onclick = async () => {
+    const title = prompt(`New Question Bank / Test title in ${ch.title}:`);
+    if (!title || !title.trim()) return;
+    const res = await fetch('/api/topic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chapter: ch.folder, chapterFolder: ch.folder, title: title.trim(), type: 'qbank' }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      state.index = data.index;
+      setCachedIndex(data.index);
+      renderSidebar();
+      populateModalSelectors();
+      loadFile(data.relPath, ch.folder);
+      showToast('Question Bank created');
+    } else {
+      showToast(data.error || 'Failed to create Question Bank');
+    }
+  };
   const fNew = document.getElementById('folderNewTopicBtn');
   if (fNew) fNew.onclick = async () => {
     const title = prompt(`New topic title in ${ch.title}:`);
