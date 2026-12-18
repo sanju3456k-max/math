@@ -875,6 +875,34 @@ function renderSidebar() {
   }
 }
 
+function setBreadcrumb(parts) {
+  if (!el.breadcrumb) return;
+  if (!Array.isArray(parts) || parts.length === 0) {
+    el.breadcrumb.textContent = 'Home';
+    return;
+  }
+  el.breadcrumb.innerHTML = parts
+    .map((p, idx) => {
+      const isLast = idx === parts.length - 1;
+      const label = escapeHtml(p.label);
+      if (!isLast && p.folder) {
+        return `<button class="crumb-link" type="button" data-crumb-folder="${escapeHtml(p.folder)}">${label}</button><span class="crumb-sep">/</span>`;
+      }
+      if (!isLast && p.home) {
+        return `<button class="crumb-link" type="button" data-crumb-home="1">${label}</button><span class="crumb-sep">/</span>`;
+      }
+      return `<span class="crumb-current">${label}</span>`;
+    })
+    .join('');
+
+  el.breadcrumb.querySelectorAll('[data-crumb-folder]').forEach((btn) => {
+    btn.onclick = () => loadChapterFolder(btn.dataset.crumbFolder);
+  });
+  el.breadcrumb.querySelectorAll('[data-crumb-home]').forEach((btn) => {
+    btn.onclick = () => showHome(true);
+  });
+}
+
 async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true, forceRefresh = false) {
   let content = !forceRefresh ? getCachedFile(relPath) : null;
   if (content === null) {
@@ -911,7 +939,18 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
     }
   }
 
-  el.breadcrumb.textContent = relPath;
+  const activeCh = state.currentChapter
+    ? state.index?.chapters?.find((c) => c.folder === state.currentChapter)
+    : null;
+  const cleanDocTitle = docTitle.replace(/^Chapter\s+\d+:\s*/i, '').trim();
+  if (activeCh) {
+    setBreadcrumb([
+      { label: `Ch ${activeCh.id}`, folder: activeCh.folder },
+      { label: cleanDocTitle },
+    ]);
+  } else {
+    setBreadcrumb([{ label: cleanDocTitle }]);
+  }
   el.editBtn.disabled = false;
   el.exportBtn.disabled = !state.currentChapter;
 
@@ -943,7 +982,10 @@ function loadChapterIndex(chapterFolder) {
   state.currentChapter = chapterFolder;
   state.currentContent = '';
 
-  el.breadcrumb.textContent = `${chapterFolder} / Chapter Index`;
+  setBreadcrumb([
+    { label: `Ch ${ch.id}`, folder: ch.folder },
+    { label: 'Index' },
+  ]);
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
   document.body.classList.remove('is-editing');
@@ -1028,7 +1070,11 @@ async function loadChapterTricks(chapterFolder) {
   state.currentChapter = chapterFolder;
   state.currentContent = data.content;
 
-  el.breadcrumb.textContent = `${chapterFolder} / All Chapter Tricks (${data.totalTricks})`;
+  const chObj = state.index?.chapters?.find((c) => c.folder === chapterFolder);
+  setBreadcrumb([
+    { label: chObj ? `Ch ${chObj.id}` : chapterFolder, folder: chapterFolder },
+    { label: `Tricks (${data.totalTricks})` },
+  ]);
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
 
@@ -1608,11 +1654,11 @@ function renderHome() {
                 </div>
                 <div class="chapter-card-title">${escapeHtml(ch.title)}</div>
               </button>
-              <div class="chapter-card-pills">
-                <button class="card-pill" data-open-index="${escapeHtml(ch.folder)}">Index</button>
-                <button class="card-pill" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
-                ${compactTopic ? `<button class="card-pill" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
-                ${qbankTopic ? `<button class="card-pill" data-open-file="${escapeHtml(qbankTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
+              <div class="chapter-card-links">
+                <button class="card-link-inline" data-open-index="${escapeHtml(ch.folder)}">Index</button>
+                <button class="card-link-inline" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
+                ${compactTopic ? `<button class="card-link-inline" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
+                ${qbankTopic ? `<button class="card-link-inline" data-open-file="${escapeHtml(qbankTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
               </div>
             </div>
           `;
@@ -1735,7 +1781,10 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
     if (window.location.hash !== targetHash) window.location.hash = targetHash;
   }
 
-  el.breadcrumb.textContent = `Ch ${ch.id} — ${ch.title}`;
+  setBreadcrumb([
+    { label: 'Home', home: true },
+    { label: `Ch ${ch.id} — ${ch.title}` },
+  ]);
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
   document.body.classList.remove('is-editing', 'is-qbank');
@@ -1773,7 +1822,10 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
     <div class="folder-header-card">
       <div>
         <div class="home-kicker">Chapter ${escapeHtml(ch.id)} Folder</div>
-        <h1>📁 ${escapeHtml(ch.title)}</h1>
+        <div class="folder-title-row">
+          <svg class="folder-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <h1>${escapeHtml(ch.title)}</h1>
+        </div>
       </div>
       <div class="folder-header-actions">
         <button class="btn btn-ghost" id="folderHomeBtn">← Home</button>
