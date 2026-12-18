@@ -394,7 +394,9 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
             .replace(/%%MATH_BLOCK_(\d+)%%/g, (_, i) => mathBlocks[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
         : '';
 
-      const qCards = rawBlocks.map((block, idx) => {
+      const topicSet = new Set();
+      const subtopicSet = new Set();
+      const parsedCards = rawBlocks.map((block, idx) => {
         const lines = block.split(/\r?\n/);
         let qNum = `Q${idx + 1}`;
         let topic = '';
@@ -416,6 +418,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           }
           if (/^Topic:\s*/i.test(t)) { topic = t.replace(/^Topic:\s*/i, '').trim(); continue; }
           if (/^Subtopic:\s*/i.test(t)) { subtopic = t.replace(/^Subtopic:\s*/i, '').trim(); continue; }
+          if (/^Type:\s*/i.test(t)) { continue; }
           if (/^Question:\s*/i.test(t)) { mode = 'question'; qTextLines.push(t.replace(/^Question:\s*/i, '').trim()); continue; }
           const optMatch = t.match(/^([A-H])\)\s*(.+)$/);
           if (optMatch) {
@@ -434,7 +437,9 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           else if (mode === 'question' && t) qTextLines.push(t);
         }
 
-        const metaBadge = [topic, subtopic].filter(Boolean).join(' · ');
+        if (topic) topicSet.add(topic);
+        if (subtopic) subtopicSet.add(subtopic);
+
         const optsHtml = options.map((o) => `
           <div class="qb-opt">
             <span class="qb-opt-key">${escapeHtml(o.key)}</span>
@@ -451,19 +456,48 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         ` : '';
 
         return `
-          <div class="qb-card">
+          <div class="qb-card" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}">
             <div class="qb-card-head">
               <span class="qb-num">${escapeHtml(qNum)}</span>
-              ${metaBadge ? `<span class="qb-meta">${escapeHtml(metaBadge)}</span>` : ''}
             </div>
             <div class="qb-text">${parseMdSpan(qTextLines.join(' '))}</div>
             <div class="qb-options">${optsHtml}</div>
             ${ansBlock}
           </div>
         `;
-      }).join('');
+      });
 
-      container.innerHTML = introHtml + `<div class="qb-grid">${qCards}</div>`;
+      const filterBarHtml = (topicSet.size > 0 || subtopicSet.size > 0) ? `
+        <div class="qb-filter-bar">
+          ${topicSet.size > 0 ? `
+            <select class="qb-filter-select" id="qbTopicFilter" aria-label="Filter by Topic">
+              <option value="">All Topics (${parsedCards.length})</option>
+              ${[...topicSet].map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+            </select>
+          ` : ''}
+          ${subtopicSet.size > 0 ? `
+            <select class="qb-filter-select" id="qbSubtopicFilter" aria-label="Filter by Subtopic">
+              <option value="">All Subtopics</option>
+              ${[...subtopicSet].map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+            </select>
+          ` : ''}
+        </div>
+      ` : '';
+
+      container.innerHTML = introHtml + filterBarHtml + `<div class="qb-grid">${parsedCards.join('')}</div>`;
+      const tSel = container.querySelector('#qbTopicFilter');
+      const sSel = container.querySelector('#qbSubtopicFilter');
+      const applyQbFilter = () => {
+        const tv = tSel ? tSel.value : '';
+        const sv = sSel ? sSel.value : '';
+        container.querySelectorAll('.qb-card').forEach((card) => {
+          const matchT = !tv || card.dataset.topic === tv;
+          const matchS = !sv || card.dataset.subtopic === sv;
+          card.classList.toggle('hidden', !(matchT && matchS));
+        });
+      };
+      if (tSel) tSel.onchange = applyQbFilter;
+      if (sSel) sSel.onchange = applyQbFilter;
       if (window.renderMathInElement) {
         window.renderMathInElement(container, {
           delimiters: [

@@ -854,6 +854,11 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 }
 
 /* Elevate Question Bank Cards */
+.qb-filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.qb-filter-select {
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; font-weight: 500; cursor: pointer;
+}
 .qb-grid { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 .qb-card {
   background: var(--surface);
@@ -935,6 +940,9 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   .markdown-body th, .markdown-body td { padding: 4px 6px !important; word-break: break-word; }
   .markdown-body tr { break-inside: avoid; }
   .trick-card { padding: 8px 10px !important; margin: 8px 0 !important; break-inside: avoid; box-shadow: none !important; }
+  body.is-qbank .qb-filter-bar,
+  body.is-qbank .qb-answer,
+  body.is-qbank .markdown-body blockquote { display: none !important; }
   body.is-qbank .qb-grid {
     display: block !important;
     column-count: 2 !important;
