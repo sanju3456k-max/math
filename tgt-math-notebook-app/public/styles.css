@@ -760,6 +760,10 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 }
 
 @media print {
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   :root, [data-theme="dark"], [data-theme="light"] {
     --bg: #ffffff;
     --surface: #ffffff;
