@@ -140,14 +140,107 @@ export default {
       return json({ path: relPath, content: row.content });
     }
 
+const EXT_BY_MIME = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/svg+xml': '.svg',
+};
+
+function isSafeExternalImageUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '::1' ||
+      h.endsWith('.local') ||
+      h.endsWith('.internal') ||
+      /^127\./.test(h) ||
+      /^10\./.test(h) ||
+      /^192\.168\./.test(h) ||
+      /^169\.254\./.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function mirrorExternalImages(db, env, relPath, content) {
+  if (!relPath || !relPath.includes('/')) return { content, mirroredCount: 0 };
+  const chapter = relPath.split('/')[0];
+  const urls = new Set();
+  for (const m of content.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi)) urls.add(m[1]);
+  for (const m of content.matchAll(/<img\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["']/gi)) urls.add(m[1]);
+  if (urls.size === 0) return { content, mirroredCount: 0 };
+
+  let updated = content;
+  let mirroredCount = 0;
+  for (const rawUrl of urls) {
+    if (!isSafeExternalImageUrl(rawUrl)) continue;
+    try {
+      const resp = await fetch(rawUrl, {
+        signal: AbortSignal.timeout(5000),
+        headers: { 'User-Agent': 'TGTMathNotebook/1.0' },
+      });
+      if (!resp.ok) continue;
+      const ct = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const ext = EXT_BY_MIME[ct];
+      if (!ext) continue;
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      if (buf.byteLength === 0 || buf.byteLength > 2 * 1024 * 1024) continue;
+
+      const urlPath = new URL(rawUrl).pathname.split('/').pop() || 'image';
+      const base = slugify(urlPath.replace(/\.[^.]+$/, '')) || 'mirrored';
+      const safeFilename = `${Date.now()}-${mirroredCount + 1}-${base}${ext}`;
+      const assetKey = `${chapter}/assets/${safeFilename}`;
+
+      if (env.NOTEBOOK_ASSETS) {
+        await env.NOTEBOOK_ASSETS.put(assetKey, buf, { httpMetadata: { contentType: ct } });
+      } else {
+        await db
+          .prepare(
+            `INSERT INTO assets (key, mime, data_base64, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET mime = excluded.mime, data_base64 = excluded.data_base64, updated_at = excluded.updated_at`
+          )
+          .bind(assetKey, ct, uint8ToBase64(buf), new Date().toISOString())
+          .run();
+      }
+      updated = updated.split(rawUrl).join(`./assets/${safeFilename}`);
+      mirroredCount++;
+    } catch {
+      // Keep original URL on network/host failure
+    }
+  }
+  return { content: updated, mirroredCount };
+}
+
     if (pathname === '/api/file' && request.method === 'POST') {
       const body = await request.json();
       if (!body.path || typeof body.content !== 'string') {
         return json({ error: 'path and content required' }, 400);
       }
-      await upsertNote(db, body.path, body.content);
+      const { content: finalContent, mirroredCount } = await mirrorExternalImages(db, env, body.path, body.content);
+      await upsertNote(db, body.path, finalContent);
       const indexData = await buildIndexFromD1(db);
-      return json({ ok: true, index: indexData });
+      return json({ ok: true, content: finalContent, mirroredCount, index: indexData });
     }
 
     if (pathname === '/api/upload' && request.method === 'POST') {

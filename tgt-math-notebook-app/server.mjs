@@ -260,12 +260,88 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+const EXT_BY_MIME = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/svg+xml': '.svg',
+};
+
+function isSafeExternalImageUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '::1' ||
+      h.endsWith('.local') ||
+      h.endsWith('.internal') ||
+      /^127\./.test(h) ||
+      /^10\./.test(h) ||
+      /^192\.168\./.test(h) ||
+      /^169\.254\./.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function mirrorExternalImagesLocal(relPath, content) {
+  if (!relPath || !relPath.includes('/')) return { content, mirroredCount: 0 };
+  const chapter = relPath.split('/')[0];
+  const urls = new Set();
+  for (const m of content.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi)) urls.add(m[1]);
+  for (const m of content.matchAll(/<img\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["']/gi)) urls.add(m[1]);
+  if (urls.size === 0) return { content, mirroredCount: 0 };
+
+  const chDir = safeResolve(NOTEBOOK_DIR, chapter);
+  const assetsDir = path.join(chDir, 'assets');
+  await fs.mkdir(assetsDir, { recursive: true });
+
+  let updated = content;
+  let mirroredCount = 0;
+  for (const rawUrl of urls) {
+    if (!isSafeExternalImageUrl(rawUrl)) continue;
+    try {
+      const resp = await fetch(rawUrl, {
+        signal: AbortSignal.timeout(5000),
+        headers: { 'User-Agent': 'TGTMathNotebook/1.0' },
+      });
+      if (!resp.ok) continue;
+      const ct = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const ext = EXT_BY_MIME[ct];
+      if (!ext) continue;
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (buf.byteLength === 0 || buf.byteLength > 2 * 1024 * 1024) continue;
+
+      const urlPath = new URL(rawUrl).pathname.split('/').pop() || 'image';
+      const base = slugify(urlPath.replace(/\.[^.]+$/, '')) || 'mirrored';
+      const safeFilename = `${Date.now()}-${mirroredCount + 1}-${base}${ext}`;
+      await fs.writeFile(path.join(assetsDir, safeFilename), buf);
+      updated = updated.split(rawUrl).join(`./assets/${safeFilename}`);
+      mirroredCount++;
+    } catch {
+      // Keep original URL on failure
+    }
+  }
+  return { content: updated, mirroredCount };
+}
+
     if (pathname === '/api/file' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
-      const target = safeResolve(NOTEBOOK_DIR, body.path || '');
-      await fs.writeFile(target, body.content ?? '', 'utf-8');
+      const relPath = body.path || '';
+      const target = safeResolve(NOTEBOOK_DIR, relPath);
+      const { content: finalContent, mirroredCount } = await mirrorExternalImagesLocal(relPath, body.content ?? '');
+      await fs.writeFile(target, finalContent, 'utf-8');
       const indexData = await buildIndex();
-      sendJson(res, 200, { ok: true, index: indexData });
+      sendJson(res, 200, { ok: true, content: finalContent, mirroredCount, index: indexData });
       return;
     }
 

@@ -1279,21 +1279,23 @@ el.saveEditBtn.onclick = async () => {
     }
 
     try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
-    state.currentContent = content;
+    const savedContent = typeof data.content === 'string' ? data.content : content;
+    state.currentContent = savedContent;
+    el.editorTextarea.value = savedContent;
     if (data.index) {
       state.index = data.index;
       setCachedIndex(data.index);
     }
-    setCachedFile(state.currentPath, content);
+    setCachedFile(state.currentPath, savedContent);
 
     document.body.classList.remove('is-editing');
     el.contentArea.classList.remove('editing-mode');
     el.editorView.classList.add('hidden');
     if (el.homeView) el.homeView.classList.add('hidden');
     el.readerView.classList.remove('hidden');
-    renderMarkdownInto(el.readerView, content, state.currentChapter);
+    renderMarkdownInto(el.readerView, savedContent, state.currentChapter);
     renderSidebar();
-    showToast('Saved & synced!');
+    showToast(data.mirroredCount > 0 ? `Saved & mirrored ${data.mirroredCount} image(s)!` : 'Saved & synced!');
   } catch (err) {
     showToast(err.message || 'Save failed — local draft preserved');
   } finally {
