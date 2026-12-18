@@ -40,6 +40,7 @@ const el = {
   editorPreview: document.getElementById('editorPreview'),
   editBtn: document.getElementById('editBtn'),
   printBtn: document.getElementById('printBtn'),
+  syncBtn: document.getElementById('syncBtn'),
   saveEditBtn: document.getElementById('saveEditBtn'),
   cancelEditBtn: document.getElementById('cancelEditBtn'),
   exportBtn: document.getElementById('exportBtn'),
@@ -122,6 +123,172 @@ function updateMobileNavState() {
   if (el.mobileExportBtn) el.mobileExportBtn.disabled = el.exportBtn.disabled;
 }
 
+// Local-First Staged Images (zero upload until explicit Save)
+const pendingImages = new Map();
+
+function getCachedIndex() {
+  try {
+    const raw = localStorage.getItem('tgt-cache:index');
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function setCachedIndex(idx) {
+  try { localStorage.setItem('tgt-cache:index', JSON.stringify(idx)); } catch {}
+}
+function getCachedFile(relPath) {
+  try { return localStorage.getItem(`tgt-cache:file:${relPath}`); } catch { return null; }
+}
+function setCachedFile(relPath, content) {
+  try { localStorage.setItem(`tgt-cache:file:${relPath}`, content); } catch {}
+}
+
+function updateCanvasImageAttrs(ta, oldSrcAttr, updater) {
+  const lines = ta.value.split(/\r?\n/);
+  const escaped = oldSrcAttr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`!\\[([^\\]]*)\\]\\(([^)]*${escaped})\\)`);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(re);
+    if (m) {
+      const updated = updater(m[1], m[2], lines, i);
+      if (typeof updated === 'string') lines[i] = updated;
+      break;
+    }
+  }
+  const nextVal = lines.join('\n');
+  if (nextVal !== ta.value) {
+    ta.value = nextVal;
+    recordEditSnapshot(state.currentPath, nextVal);
+    renderMarkdownInto(el.editorPreview, nextVal, state.currentChapter);
+  }
+}
+
+function enhancePreviewCanvasImages(container) {
+  const isEditorPreview = container === el.editorPreview;
+  container.querySelectorAll('img').forEach((img) => {
+    if (img.closest('.diagram-frame')) return;
+    const rawAlt = img.getAttribute('alt') || '';
+    const rawSrc = img.getAttribute('src') || '';
+    let fileKey = rawSrc.split('/').pop() || rawSrc;
+    if (rawSrc.startsWith('data:')) {
+      for (const [k, v] of pendingImages.entries()) {
+        if (v.dataUrl === rawSrc) {
+          fileKey = k;
+          break;
+        }
+      }
+    }
+
+    const wMatch = rawAlt.match(/\|w=([^|\]]+)/i);
+    const aMatch = rawAlt.match(/\|align=([^|\]]+)/i);
+    const cleanAlt = rawAlt.replace(/\|(?:w|align)=[^|\]]+/gi, '').trim();
+    img.setAttribute('alt', cleanAlt);
+
+    const wrap = document.createElement('figure');
+    wrap.className = 'canvas-img-wrap';
+    wrap.style.width = wMatch ? wMatch[1] : '75%';
+    const align = aMatch ? aMatch[1] : 'center';
+    wrap.style.marginLeft = align === 'left' ? '0' : 'auto';
+    wrap.style.marginRight = align === 'right' ? '0' : 'auto';
+
+    img.parentNode.insertBefore(wrap, img);
+    wrap.appendChild(img);
+
+    if (isEditorPreview) {
+      const controls = document.createElement('div');
+      controls.className = 'canvas-img-controls';
+      controls.innerHTML = `
+        <button type="button" class="canvas-ctrl-btn" data-act="left" title="Align Left">L</button>
+        <button type="button" class="canvas-ctrl-btn" data-act="center" title="Align Center">C</button>
+        <button type="button" class="canvas-ctrl-btn" data-act="right" title="Align Right">R</button>
+        <button type="button" class="canvas-ctrl-btn" data-act="up" title="Move Up">↑</button>
+        <button type="button" class="canvas-ctrl-btn" data-act="down" title="Move Down">↓</button>
+        <button type="button" class="canvas-ctrl-btn" data-act="del" title="Remove">✕</button>
+      `;
+      const handle = document.createElement('div');
+      handle.className = 'canvas-resize-handle';
+      handle.title = 'Drag to resize';
+      wrap.appendChild(controls);
+      wrap.appendChild(handle);
+
+      controls.onclick = (e) => {
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        updateCanvasImageAttrs(el.editorTextarea, fileKey, (alt, src, lines, idx) => {
+          const baseAlt = alt.replace(/\|align=[^|\]]+/gi, '');
+          const curW = (alt.match(/\|w=([^|\]]+)/i) || [])[1] || '75%';
+          const cleanBase = alt.replace(/\|(?:w|align)=[^|\]]+/gi, '').trim();
+          if (act === 'left' || act === 'center' || act === 'right') {
+            return `![${cleanBase}|w=${curW}|align=${act}](${src})`;
+          }
+          if (act === 'del') {
+            lines.splice(idx, 1);
+            return null;
+          }
+          if (act === 'up' && idx > 0) {
+            const tmp = lines[idx - 1];
+            lines[idx - 1] = lines[idx];
+            lines[idx] = tmp;
+            return null;
+          }
+          if (act === 'down' && idx < lines.length - 1) {
+            const tmp = lines[idx + 1];
+            lines[idx + 1] = lines[idx];
+            lines[idx] = tmp;
+            return null;
+          }
+          return `![${baseAlt}](${src})`;
+        });
+      };
+
+      // Drag handle to resize freely
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startW = wrap.getBoundingClientRect().width;
+        const parentW = container.clientWidth || 600;
+        const onMove = (ev) => {
+          const nextPx = Math.max(120, Math.min(parentW, startW + (ev.clientX - startX)));
+          const pct = Math.round((nextPx / parentW) * 100);
+          wrap.style.width = `${pct}%`;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          const finalW = wrap.style.width || '75%';
+          updateCanvasImageAttrs(el.editorTextarea, fileKey, (alt, src) => {
+            const cleanBase = alt.replace(/\|(?:w|align)=[^|\]]+/gi, '').trim();
+            const curAlign = (alt.match(/\|align=([^|\]]+)/i) || [])[1] || 'center';
+            return `![${cleanBase}|w=${finalW}|align=${curAlign}](${src})`;
+          });
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      // Drag image horizontally to snap Left / Center / Right
+      wrap.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.canvas-img-controls') || e.target.closest('.canvas-resize-handle')) return;
+        const startX = e.clientX;
+        const onUp = (ev) => {
+          window.removeEventListener('pointerup', onUp);
+          const dx = ev.clientX - startX;
+          if (Math.abs(dx) < 35) return;
+          const nextAlign = dx < -35 ? 'left' : 'right';
+          updateCanvasImageAttrs(el.editorTextarea, fileKey, (alt, src) => {
+            const cleanBase = alt.replace(/\|(?:w|align)=[^|\]]+/gi, '').trim();
+            const curW = (alt.match(/\|w=([^|\]]+)/i) || [])[1] || '75%';
+            return `![${cleanBase}|w=${curW}|align=${nextAlign}](${src})`;
+          });
+        };
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+  });
+}
+
 function renderMarkdownInto(container, rawMd, chapterFolder) {
   let md = rawMd.replace(/^\uFEFF/, '');
   if (state.flashMode) {
@@ -158,9 +325,12 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
     md = kept.join('\n') || rawMd;
   }
 
-  // Rewrite relative ./assets/ paths to /notebook-assets/<chapter>/assets/
+  // Rewrite relative ./assets/ paths (using staged local dataUrl if pending, else /notebook-assets/)
   if (chapterFolder) {
-    md = md.replace(/\]\(\.\/assets\//g, `](/notebook-assets/${chapterFolder}/assets/`);
+    md = md.replace(/\]\(\.\/assets\/([^)]+)\)/g, (_, fname) => {
+      const staged = pendingImages.get(fname);
+      return staged ? `](${staged.dataUrl})` : `](/notebook-assets/${chapterFolder}/assets/${fname})`;
+    });
   }
 
   // Protect $$...$$ and $...$ math spans from Marked (prevents _, \{, and | inside tables from breaking)
@@ -299,6 +469,9 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
       showToast('Sample format copied!');
     };
   }
+
+  // Enhance draggable/resizable canvas images
+  enhancePreviewCanvasImages(container);
 
   // Wrap tables for mobile horizontal scroll
   container.querySelectorAll('table').forEach((table) => {
@@ -537,13 +710,19 @@ function renderSidebar() {
   }
 }
 
-async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true) {
-  const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`);
-  const data = await res.json();
-  if (data.error) {
-    showToast(data.error);
-    return;
+async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true, forceRefresh = false) {
+  let content = !forceRefresh ? getCachedFile(relPath) : null;
+  if (content === null) {
+    const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`);
+    const data = await res.json();
+    if (data.error) {
+      showToast(data.error);
+      return;
+    }
+    content = data.content;
+    setCachedFile(relPath, content);
   }
+  const data = { content };
 
   state.view = 'reader';
   state.currentPath = relPath;
@@ -783,7 +962,7 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);
   if (el.themeColorMeta) {
-    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#f4f7fb' : '#090e1a');
+    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#ffffff' : '#090e1a');
   }
   el.themeToggleBtn.innerHTML = theme === 'light' ? MOON_SVG : SUN_SVG;
   el.themeToggleBtn.title = theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
@@ -983,24 +1162,19 @@ async function insertUploadedImage(file) {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chapter, filename: file.name, dataUrl }),
-  });
-  const data = await res.json();
-  if (!data.ok) {
-    showToast(data.error || 'Image upload failed');
-    return;
-  }
-  const mdSnippet = `\n![${file.name.replace(/\.[^.]+$/, '')}](./assets/${data.filename})\n`;
+  const extMatch = (file.name.match(/\.(png|jpe?g|webp|svg)$/i) || ['.png'])[0].toLowerCase();
+  const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'diagram';
+  const stagedName = `local-${Date.now()}-${baseName}${extMatch}`;
+  pendingImages.set(stagedName, { chapter, filename: file.name, dataUrl });
+
+  const mdSnippet = `\n![${baseName}|w=75%|align=center](./assets/${stagedName})\n`;
   const ta = el.editorTextarea;
   const start = ta.selectionStart ?? ta.value.length;
   const end = ta.selectionEnd ?? ta.value.length;
   ta.value = ta.value.slice(0, start) + mdSnippet + ta.value.slice(end);
   recordEditSnapshot(state.currentPath, ta.value);
   renderMarkdownInto(el.editorPreview, ta.value, state.currentChapter);
-  showToast(`Inserted ${data.filename}`);
+  showToast('Image staged locally (click Save to sync)');
 }
 
 if (el.uploadImgBtn && el.imageFileInput) {
@@ -1067,27 +1241,88 @@ el.cancelEditBtn.onclick = () => {
 
 el.saveEditBtn.onclick = async () => {
   clearTimeout(historyDebounceTimer);
-  const content = el.editorTextarea.value;
-  recordEditSnapshot(state.currentPath, content);
-  const res = await fetch('/api/file', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path: state.currentPath, content }),
-  });
-  const data = await res.json();
-  if (data.ok) {
+  const origLabel = el.saveEditBtn.textContent;
+  el.saveEditBtn.disabled = true;
+  el.saveEditBtn.textContent = 'Saving...';
+  try {
+    let content = el.editorTextarea.value;
+    // Upload any locally staged images referenced in this note (only on explicit Save)
+    for (const [stagedName, imgObj] of [...pendingImages.entries()]) {
+      if (!content.includes(stagedName)) {
+        pendingImages.delete(stagedName);
+        continue;
+      }
+      const upRes = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chapter: imgObj.chapter, filename: imgObj.filename, dataUrl: imgObj.dataUrl }),
+      });
+      const upData = await upRes.json();
+      if (!upRes.ok || !upData.ok) {
+        throw new Error(upData.error || 'Image upload failed');
+      }
+      content = content.split(`./assets/${stagedName}`).join(`./assets/${upData.filename}`);
+      pendingImages.delete(stagedName);
+    }
+
+    el.editorTextarea.value = content;
+    recordEditSnapshot(state.currentPath, content);
+
+    const res = await fetch('/api/file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: state.currentPath, content }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || 'Failed to save file');
+    }
+
     try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
     state.currentContent = content;
-    state.index = data.index;
+    if (data.index) {
+      state.index = data.index;
+      setCachedIndex(data.index);
+    }
+    setCachedFile(state.currentPath, content);
+
     document.body.classList.remove('is-editing');
     el.contentArea.classList.remove('editing-mode');
     el.editorView.classList.add('hidden');
+    if (el.homeView) el.homeView.classList.add('hidden');
     el.readerView.classList.remove('hidden');
     renderMarkdownInto(el.readerView, content, state.currentChapter);
     renderSidebar();
-    showToast('Saved (Single-Turn Sync)');
+    showToast('Saved & synced!');
+  } catch (err) {
+    showToast(err.message || 'Save failed — local draft preserved');
+  } finally {
+    el.saveEditBtn.disabled = false;
+    el.saveEditBtn.textContent = origLabel;
   }
 };
+
+if (el.syncBtn) {
+  el.syncBtn.onclick = async () => {
+    el.syncBtn.disabled = true;
+    try {
+      const res = await fetch('/api/index');
+      const idx = await res.json();
+      state.index = idx;
+      setCachedIndex(idx);
+      renderSidebar();
+      if (state.view === 'home') renderHome();
+      else if (state.currentPath && !state.currentPath.startsWith('__')) {
+        await loadFile(state.currentPath, state.currentChapter, null, false, true);
+      }
+      showToast('Synced from server');
+    } catch {
+      showToast('Sync failed');
+    } finally {
+      el.syncBtn.disabled = false;
+    }
+  };
+}
 
 el.printBtn.onclick = () => window.print();
 
@@ -1343,21 +1578,25 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
   el.readerView.classList.remove('hidden');
 
   const itemsHtml = ch.topics.map((t) => {
-    const icon = t.isFlashTable ? '⚡' : t.isQuestionBank ? '📝' : /compact/i.test(t.file) ? '📦' : '📄';
+    const typeInfo = t.isFlashTable
+      ? { cls: 'folder-type-flash', label: '⚡ Flash Table' }
+      : t.isQuestionBank
+      ? { cls: 'folder-type-qbank', label: '📝 Question Bank' }
+      : /compact/i.test(t.file)
+      ? { cls: 'folder-type-compact', label: '📦 Compact Revision' }
+      : { cls: 'folder-type-topic', label: '📄 Topic Note' };
     const subCount = (t.headings || []).length;
-    const tagsHtml = (t.tags || []).slice(0, 4).map((tag) => `<span class="badge-tag">${escapeHtml(tag)}</span>`).join('');
+    const tagsHtml = (t.tags || []).slice(0, 3).map((tag) => `<span class="badge-tag">${escapeHtml(tag)}</span>`).join('');
     return `
       <button class="folder-item" data-rel="${escapeHtml(t.relPath)}">
-        <div class="folder-item-left">
-          <span class="folder-item-icon">${icon}</span>
-          <div class="folder-item-info">
-            <div class="folder-item-title">${escapeHtml(t.title)}</div>
-            <div class="folder-item-meta">${escapeHtml(t.file)} · ${subCount} sections</div>
-          </div>
-        </div>
-        <div class="folder-item-right">
-          ${tagsHtml}
+        <div class="folder-item-top">
+          <span class="folder-type-badge ${typeInfo.cls}">${typeInfo.label}</span>
           <span class="folder-item-arrow">→</span>
+        </div>
+        <div class="folder-item-title">${escapeHtml(t.title)}</div>
+        <div class="folder-item-bottom">
+          <span class="folder-item-meta">${escapeHtml(t.file)} · ${subCount} sections</span>
+          <div class="folder-item-tags">${tagsHtml}</div>
         </div>
       </button>
     `;
@@ -1478,8 +1717,14 @@ window.addEventListener('hashchange', () => {
 
 async function init() {
   applyTheme(localStorage.getItem('tgt-theme') || 'light');
-  const res = await fetch('/api/index');
-  state.index = await res.json();
+  const cached = getCachedIndex();
+  if (cached && Array.isArray(cached.chapters)) {
+    state.index = cached;
+  } else {
+    const res = await fetch('/api/index');
+    state.index = await res.json();
+    setCachedIndex(state.index);
+  }
   renderSidebar();
   populateModalSelectors();
   await routeFromHash();

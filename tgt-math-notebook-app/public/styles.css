@@ -21,9 +21,9 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f7fb;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f1f5f9;
+  --surface-2: #f8fafc;
   --border: #e2e8f0;
   --text: #0f172a;
   --muted: #64748b;
@@ -748,7 +748,7 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   border-color: var(--accent);
 }
 
-/* Chapter Folder View */
+/* Chapter Folder View (Elevate-Style Modern Cards) */
 .folder-header-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -763,30 +763,95 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 }
 .folder-header-card h1 { margin: 0; font-size: 1.45rem; border: none; padding: 0; color: var(--text); }
 .folder-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.folder-list { display: flex; flex-direction: column; gap: 8px; }
+.folder-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
 .folder-item {
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 16px;
+  border-radius: 14px;
+  padding: 15px 16px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
   text-align: left;
   color: var(--text);
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
-.folder-item:hover { border-color: var(--accent); transform: translateY(-1px); }
-.folder-item-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.folder-item-icon { font-size: 1.25rem; flex-shrink: 0; }
-.folder-item-info { min-width: 0; }
-.folder-item-title { font-size: 0.96rem; font-weight: 600; color: var(--text); }
-.folder-item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-.folder-item-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
-.folder-item-arrow { color: var(--accent); font-weight: 700; margin-left: 4px; }
+.folder-item:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.folder-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.folder-type-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.folder-type-flash { background: rgba(245, 158, 11, 0.14); color: var(--amber); }
+.folder-type-qbank { background: rgba(16, 185, 129, 0.14); color: var(--green); }
+.folder-type-compact { background: rgba(139, 92, 246, 0.14); color: var(--purple); }
+.folder-type-topic { background: var(--accent-soft); color: var(--accent); }
+.folder-item-title { font-size: 0.98rem; font-weight: 600; color: var(--text); line-height: 1.38; }
+.folder-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; flex-wrap: wrap; }
+.folder-item-meta { font-size: 0.75rem; color: var(--muted); }
+.folder-item-tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.folder-item-arrow { color: var(--accent); font-weight: 700; font-size: 0.9rem; }
+
+/* Draggable / Resizable Preview Canvas Images */
+.canvas-img-wrap {
+  position: relative;
+  display: block;
+  margin: 14px auto;
+  max-width: 100%;
+  border-radius: 10px;
+}
+.editor-preview .canvas-img-wrap {
+  border: 1.5px dashed var(--accent);
+  padding: 6px;
+  background: var(--accent-soft);
+  cursor: grab;
+  user-select: none;
+}
+.editor-preview .canvas-img-wrap:active { cursor: grabbing; }
+.canvas-img-wrap img { display: block; width: 100%; height: auto; border-radius: 8px; margin: 0; }
+.canvas-img-controls {
+  display: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 6px;
+  box-shadow: var(--shadow-sm);
+  z-index: 4;
+}
+.editor-preview .canvas-img-wrap:hover .canvas-img-controls,
+.editor-preview .canvas-img-wrap:focus-within .canvas-img-controls {
+  display: inline-flex;
+  align-items: center;
+}
+.canvas-ctrl-btn {
+  background: transparent; border: none; color: var(--text); font-size: 0.72rem;
+  font-weight: 600; padding: 2px 6px; border-radius: 999px; cursor: pointer;
+}
+.canvas-ctrl-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.editor-preview .canvas-resize-handle {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent);
+  cursor: nwse-resize;
+  opacity: 0.85;
+}
 
 /* Elevate Question Bank Cards */
 .qb-grid { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
