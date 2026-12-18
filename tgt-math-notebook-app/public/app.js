@@ -59,6 +59,14 @@ const el = {
   patternForm: document.getElementById('patternForm'),
   modalChapter: document.getElementById('modalChapter'),
   modalTopic: document.getElementById('modalTopic'),
+  themeColorMeta: document.getElementById('themeColorMeta'),
+  undoBtn: document.getElementById('undoBtn'),
+  redoBtn: document.getElementById('redoBtn'),
+  uploadImgBtn: document.getElementById('uploadImgBtn'),
+  imageFileInput: document.getElementById('imageFileInput'),
+  imgLightbox: document.getElementById('imgLightbox'),
+  closeLightboxBtn: document.getElementById('closeLightboxBtn'),
+  lightboxBody: document.getElementById('lightboxBody'),
   toast: document.getElementById('toast'),
 };
 
@@ -71,14 +79,43 @@ function showToast(msg) {
 
 function toggleSidebar(open) {
   if (window.innerWidth > 767) {
+    document.body.classList.remove('drawer-open');
     const shell = document.querySelector('.app-shell');
     const collapsed = typeof open === 'boolean' ? !open : !shell.classList.contains('sidebar-collapsed');
     shell.classList.toggle('sidebar-collapsed', collapsed);
     return;
   }
-  el.sidebar.classList.toggle('open', open);
-  el.backdrop.classList.toggle('hidden', !open);
+  const isOpen = typeof open === 'boolean' ? open : !el.sidebar.classList.contains('open');
+  el.sidebar.classList.toggle('open', isOpen);
+  el.backdrop.classList.toggle('hidden', !isOpen);
+  document.body.classList.toggle('drawer-open', isOpen);
 }
+
+if (el.backdrop) {
+  const closeDrawerOnly = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleSidebar(false);
+  };
+  el.backdrop.addEventListener('pointerdown', closeDrawerOnly);
+  el.backdrop.addEventListener('click', closeDrawerOnly);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (el.imgLightbox && !el.imgLightbox.classList.contains('hidden')) {
+      el.imgLightbox.classList.add('hidden');
+      return;
+    }
+    if (el.patternModal && !el.patternModal.classList.contains('hidden')) {
+      el.patternModal.classList.add('hidden');
+      return;
+    }
+    if (document.body.classList.contains('drawer-open')) {
+      toggleSidebar(false);
+    }
+  }
+});
 
 function updateMobileNavState() {
   if (el.mobileEditBtn) el.mobileEditBtn.disabled = el.editBtn.disabled;
@@ -636,6 +673,9 @@ const MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);
+  if (el.themeColorMeta) {
+    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#f4f7fb' : '#090e1a');
+  }
   el.themeToggleBtn.innerHTML = theme === 'light' ? MOON_SVG : SUN_SVG;
   el.themeToggleBtn.title = theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
 }
@@ -665,16 +705,113 @@ if (el.moreMenuBtn) {
   el.mobileExportBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.exportBtn.click(); };
 }
 
+// Local-First Per-File & Global Undo/Redo History (Zero network calls until Save)
+const perFileHistory = new Map();
+const globalHistory = { undo: [], redo: [] };
+let historyDebounceTimer = null;
+
+function getFileHistory(path, initialContent = '') {
+  if (!perFileHistory.has(path)) {
+    perFileHistory.set(path, { undo: [], redo: [], lastSnapshot: initialContent });
+  }
+  return perFileHistory.get(path);
+}
+
+function updateUndoRedoButtons() {
+  if (!el.undoBtn || !el.redoBtn) return;
+  const fh = state.currentPath ? perFileHistory.get(state.currentPath) : null;
+  const canUndo = (fh && fh.undo.length > 0) || globalHistory.undo.length > 0;
+  const canRedo = (fh && fh.redo.length > 0) || globalHistory.redo.length > 0;
+  el.undoBtn.disabled = !canUndo;
+  el.redoBtn.disabled = !canRedo;
+}
+
+function recordEditSnapshot(path, nextContent) {
+  if (!path) return;
+  const fh = getFileHistory(path, state.currentContent);
+  if (nextContent === fh.lastSnapshot) return;
+  fh.undo.push(fh.lastSnapshot);
+  if (fh.undo.length > 100) fh.undo.shift();
+  fh.redo = [];
+  globalHistory.undo.push({ path, before: fh.lastSnapshot, after: nextContent });
+  if (globalHistory.undo.length > 150) globalHistory.undo.shift();
+  globalHistory.redo = [];
+  fh.lastSnapshot = nextContent;
+  try { localStorage.setItem(`tgt-draft:${path}`, nextContent); } catch {}
+  updateUndoRedoButtons();
+}
+
+async function applyHistoryValue(targetPath, value) {
+  if (targetPath !== state.currentPath) {
+    await loadFile(targetPath, null, null, true);
+    openEditor();
+  }
+  const fh = getFileHistory(targetPath, value);
+  fh.lastSnapshot = value;
+  el.editorTextarea.value = value;
+  try { localStorage.setItem(`tgt-draft:${targetPath}`, value); } catch {}
+  renderMarkdownInto(el.editorPreview, value, state.currentChapter);
+  updateUndoRedoButtons();
+}
+
+async function performUndo() {
+  const path = state.currentPath;
+  const fh = path ? perFileHistory.get(path) : null;
+  if (fh && fh.undo.length > 0) {
+    const prev = fh.undo.pop();
+    fh.redo.push(el.editorTextarea.value);
+    globalHistory.redo.push({ path, before: prev, after: el.editorTextarea.value });
+    await applyHistoryValue(path, prev);
+    return;
+  }
+  while (globalHistory.undo.length > 0) {
+    const entry = globalHistory.undo.pop();
+    globalHistory.redo.push(entry);
+    await applyHistoryValue(entry.path, entry.before);
+    showToast(`Undid edit in ${entry.path}`);
+    return;
+  }
+}
+
+async function performRedo() {
+  const path = state.currentPath;
+  const fh = path ? perFileHistory.get(path) : null;
+  if (fh && fh.redo.length > 0) {
+    const next = fh.redo.pop();
+    fh.undo.push(el.editorTextarea.value);
+    globalHistory.undo.push({ path, before: el.editorTextarea.value, after: next });
+    await applyHistoryValue(path, next);
+    return;
+  }
+  while (globalHistory.redo.length > 0) {
+    const entry = globalHistory.redo.pop();
+    globalHistory.undo.push(entry);
+    await applyHistoryValue(entry.path, entry.after);
+    showToast(`Redid edit in ${entry.path}`);
+    return;
+  }
+}
+
 function openEditor() {
   if (!state.currentPath || el.editBtn.disabled) return;
-  el.editorTextarea.value = state.currentContent;
+  let initialText = state.currentContent;
+  try {
+    const draft = localStorage.getItem(`tgt-draft:${state.currentPath}`);
+    if (draft !== null && draft !== state.currentContent) {
+      initialText = draft;
+      showToast('Restored unsaved local draft');
+    }
+  } catch {}
+  getFileHistory(state.currentPath, initialText);
+  el.editorTextarea.value = initialText;
   if (el.editorFileLabel) el.editorFileLabel.textContent = state.currentPath || 'Editing';
   if (el.editorSplit) el.editorSplit.classList.remove('show-preview');
   if (el.tabWriteBtn && el.tabPreviewBtn) {
     el.tabWriteBtn.classList.add('active');
     el.tabPreviewBtn.classList.remove('active');
   }
-  renderMarkdownInto(el.editorPreview, state.currentContent, state.currentChapter);
+  renderMarkdownInto(el.editorPreview, initialText, state.currentChapter);
+  updateUndoRedoButtons();
   document.body.classList.add('is-editing');
   el.contentArea.classList.add('editing-mode');
   if (el.homeView) el.homeView.classList.add('hidden');
@@ -683,6 +820,21 @@ function openEditor() {
 }
 
 el.editBtn.onclick = openEditor;
+if (el.undoBtn) el.undoBtn.onclick = performUndo;
+if (el.redoBtn) el.redoBtn.onclick = performRedo;
+
+el.editorTextarea.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      performUndo();
+    } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      performRedo();
+    }
+  }
+});
 
 if (el.tabWriteBtn && el.tabPreviewBtn) {
   el.tabWriteBtn.onclick = () => {
@@ -699,10 +851,105 @@ if (el.tabWriteBtn && el.tabPreviewBtn) {
 }
 
 el.editorTextarea.oninput = () => {
-  renderMarkdownInto(el.editorPreview, el.editorTextarea.value, state.currentChapter);
+  const val = el.editorTextarea.value;
+  renderMarkdownInto(el.editorPreview, val, state.currentChapter);
+  clearTimeout(historyDebounceTimer);
+  const activePath = state.currentPath;
+  historyDebounceTimer = setTimeout(() => recordEditSnapshot(activePath, val), 350);
 };
 
+async function insertUploadedImage(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please select an image file (.png, .jpg, .webp, .svg)');
+    return;
+  }
+  const chapter = state.currentChapter;
+  if (!chapter) {
+    showToast('Open a chapter topic to attach images');
+    return;
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chapter, filename: file.name, dataUrl }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    showToast(data.error || 'Image upload failed');
+    return;
+  }
+  const mdSnippet = `\n![${file.name.replace(/\.[^.]+$/, '')}](./assets/${data.filename})\n`;
+  const ta = el.editorTextarea;
+  const start = ta.selectionStart ?? ta.value.length;
+  const end = ta.selectionEnd ?? ta.value.length;
+  ta.value = ta.value.slice(0, start) + mdSnippet + ta.value.slice(end);
+  recordEditSnapshot(state.currentPath, ta.value);
+  renderMarkdownInto(el.editorPreview, ta.value, state.currentChapter);
+  showToast(`Inserted ${data.filename}`);
+}
+
+if (el.uploadImgBtn && el.imageFileInput) {
+  el.uploadImgBtn.onclick = () => el.imageFileInput.click();
+  el.imageFileInput.onchange = async () => {
+    const file = el.imageFileInput.files?.[0];
+    if (file) await insertUploadedImage(file);
+    el.imageFileInput.value = '';
+  };
+}
+
+if (el.editorSplit) {
+  el.editorSplit.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    el.editorSplit.classList.add('drag-over');
+  });
+  el.editorSplit.addEventListener('dragleave', () => {
+    el.editorSplit.classList.remove('drag-over');
+  });
+  el.editorSplit.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.editorSplit.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await insertUploadedImage(file);
+  });
+}
+
+el.editorTextarea.addEventListener('paste', async (e) => {
+  const items = [...(e.clipboardData?.items || [])];
+  const imgItem = items.find((it) => it.type.startsWith('image/'));
+  if (imgItem) {
+    e.preventDefault();
+    const file = imgItem.getAsFile();
+    if (file) await insertUploadedImage(file);
+  }
+});
+
+if (el.readerView && el.imgLightbox && el.lightboxBody) {
+  el.readerView.addEventListener('click', (e) => {
+    const frame = e.target.closest('.diagram-frame');
+    const img = e.target.closest('img');
+    if (frame) {
+      el.lightboxBody.innerHTML = frame.innerHTML;
+      el.imgLightbox.classList.remove('hidden');
+    } else if (img) {
+      el.lightboxBody.innerHTML = `<img src="${img.src}" alt="${escapeHtml(img.alt)}" />`;
+      el.imgLightbox.classList.remove('hidden');
+    }
+  });
+  el.closeLightboxBtn.onclick = () => el.imgLightbox.classList.add('hidden');
+  el.imgLightbox.onclick = (e) => {
+    if (e.target === el.imgLightbox) el.imgLightbox.classList.add('hidden');
+  };
+}
+
 el.cancelEditBtn.onclick = () => {
+  clearTimeout(historyDebounceTimer);
+  try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
   document.body.classList.remove('is-editing');
   el.contentArea.classList.remove('editing-mode');
   el.editorView.classList.add('hidden');
@@ -710,7 +957,9 @@ el.cancelEditBtn.onclick = () => {
 };
 
 el.saveEditBtn.onclick = async () => {
+  clearTimeout(historyDebounceTimer);
   const content = el.editorTextarea.value;
+  recordEditSnapshot(state.currentPath, content);
   const res = await fetch('/api/file', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -718,6 +967,7 @@ el.saveEditBtn.onclick = async () => {
   });
   const data = await res.json();
   if (data.ok) {
+    try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
     state.currentContent = content;
     state.index = data.index;
     document.body.classList.remove('is-editing');
@@ -726,7 +976,7 @@ el.saveEditBtn.onclick = async () => {
     el.readerView.classList.remove('hidden');
     renderMarkdownInto(el.readerView, content, state.currentChapter);
     renderSidebar();
-    showToast('Saved to Markdown file');
+    showToast('Saved (Single-Turn Sync)');
   }
 };
 

@@ -1,4 +1,5 @@
 node_modules/
 .wrangler/
+tgt-math-notebook-app/cloudflare/seed.sql
 .DS_Store
 Thumbs.db

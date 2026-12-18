@@ -312,6 +312,37 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/upload' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const chapter = String(body.chapter || '').trim();
+      const rawName = String(body.filename || 'image.png').trim();
+      const dataUrl = String(body.dataUrl || '');
+      if (!chapter || !dataUrl) {
+        sendJson(res, 400, { error: 'chapter and dataUrl are required' });
+        return;
+      }
+      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,(.+)$/i);
+      if (!match) {
+        sendJson(res, 400, { error: 'Unsupported image format' });
+        return;
+      }
+      const extMap = { png: '.png', jpeg: '.jpg', jpg: '.jpg', webp: '.webp', 'svg+xml': '.svg' };
+      const ext = extMap[match[1].toLowerCase()] || '.png';
+      const base = slugify(rawName.replace(/\.[^.]+$/, '')) || 'diagram';
+      const safeFilename = `${Date.now()}-${base}${ext}`;
+      const chDir = safeResolve(NOTEBOOK_DIR, chapter);
+      const assetsDir = path.join(chDir, 'assets');
+      await fs.mkdir(assetsDir, { recursive: true });
+      const buf = Buffer.from(match[2], 'base64');
+      await fs.writeFile(path.join(assetsDir, safeFilename), buf);
+      sendJson(res, 200, {
+        ok: true,
+        filename: safeFilename,
+        url: `/notebook-assets/${chapter}/assets/${safeFilename}`,
+      });
+      return;
+    }
+
     if (pathname === '/api/chapter' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
       const title = (body.title || '').trim();

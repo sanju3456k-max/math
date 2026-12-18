@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "tgt-math-notebook",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-04-01",
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "NOTEBOOK_DB",
+      "database_name": "tgt-notebook-db",
+      "database_id": "3864132d-d883-4f61-96b7-e0d1e1aa443f",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
