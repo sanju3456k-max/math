@@ -119,6 +119,7 @@ async function buildIndexFromD1(db) {
   let maxVersion = '';
 
   for (const row of results) {
+    if (row.chapter === '__system__' || row.path.startsWith('__system__/')) continue;
     if (row.updated_at && row.updated_at > maxVersion) maxVersion = row.updated_at;
     if (!row.chapter) {
       rootFiles.push({ file: row.path, relPath: row.path, title: row.title, updatedAt: row.updated_at || '' });
@@ -618,6 +619,55 @@ async function mirrorExternalImages(db, env, relPath, content) {
         sections.length ? sections.join('\n\n---\n\n') : '*No tricks added to this chapter yet.*',
       ].join('\n');
       return json({ chapter, totalTricks, content: compiled });
+    }
+
+    if (pathname === '/api/test-history' && request.method === 'GET') {
+      const row = await db.prepare('SELECT content FROM notes WHERE path = ?').bind('__system__/test-history.json').first();
+      if (!row) return json({ a: [], m: {}, x: [], s: [], b: [] });
+      try {
+        const parsed = JSON.parse(row.content || '{}');
+        return json({
+          a: Array.isArray(parsed.a) ? parsed.a : [],
+          m: parsed.m && typeof parsed.m === 'object' ? parsed.m : {},
+          x: Array.isArray(parsed.x) ? parsed.x : [],
+          s: Array.isArray(parsed.s) ? parsed.s : [],
+          b: Array.isArray(parsed.b) ? parsed.b : [],
+        });
+      } catch {
+        return json({ a: [], m: {}, x: [], s: [], b: [] });
+      }
+    }
+
+    if (pathname === '/api/test-history' && request.method === 'POST') {
+      const body = await request.json();
+      const row = await db.prepare('SELECT content FROM notes WHERE path = ?').bind('__system__/test-history.json').first();
+      let existing = { a: [], m: {}, x: [], s: [], b: [] };
+      if (row) {
+        try {
+          const parsed = JSON.parse(row.content || '{}');
+          if (Array.isArray(parsed.a)) existing.a = parsed.a;
+          if (parsed.m && typeof parsed.m === 'object') existing.m = parsed.m;
+          if (Array.isArray(parsed.x)) existing.x = parsed.x;
+          if (Array.isArray(parsed.s)) existing.s = parsed.s;
+          if (Array.isArray(parsed.b)) existing.b = parsed.b;
+        } catch {}
+      }
+      if (Array.isArray(body.a)) existing.a = body.a.slice(0, 60);
+      if (body.m && typeof body.m === 'object') existing.m = body.m;
+      if (Array.isArray(body.x)) existing.x = [...new Set(body.x.map(String))].slice(0, 500);
+      if (Array.isArray(body.s)) existing.s = [...new Set(body.s.map(String))].slice(0, 2000);
+      if (Array.isArray(body.b)) existing.b = [...new Set(body.b.map(String))].slice(0, 1000);
+      if (body.clearAll) existing = { a: [], m: {}, x: [], s: [], b: [] };
+      const nowIso = new Date().toISOString();
+      await db
+        .prepare(
+          `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, tags, headings, content, updated_at)
+           VALUES (?, ?, ?, 0, 0, '[]', '[]', ?, ?)
+           ON CONFLICT(path) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at`
+        )
+        .bind('__system__/test-history.json', '__system__', 'Test History', JSON.stringify(existing), nowIso)
+        .run();
+      return json({ ok: true, ...existing });
     }
 
     if (pathname === '/api/pattern' && request.method === 'POST') {

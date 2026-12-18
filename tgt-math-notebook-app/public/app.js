@@ -137,7 +137,9 @@ document.addEventListener('keydown', (e) => {
 
 function updateMobileNavState() {
   document.body.classList.toggle('is-home', state.view === 'home');
-  const isSubpage = state.view === 'reader' && !String(state.currentPath || '').startsWith('__folder__/');
+  const isFolder = state.view === 'reader' && String(state.currentPath || '').startsWith('__folder__/');
+  document.body.classList.toggle('is-folder', isFolder);
+  const isSubpage = state.view === 'reader' && !isFolder;
   document.body.classList.toggle('is-subpage', isSubpage);
   const subBar = document.getElementById('subpageBar');
   if (subBar) subBar.classList.toggle('hidden', !isSubpage);
@@ -876,19 +878,30 @@ function resolveElevateBlock(rawBlock) {
           </details>
         ` : '';
 
+        const chId = (state.currentChapter || '').slice(0, 2) || '00';
+        const relSrc = sourceFile || state.currentPath || '';
+        const shortSrc = relSrc.includes('/') ? relSrc.split('/').slice(1).join('/') : relSrc;
+        const pinKey = `${chId}/${shortSrc}#${qNum}`;
+        const isMarked = (getLocalTestHistory().b || []).includes(pinKey);
         return {
           qNum,
           sourceFile,
+          pinKey,
           topic,
           subtopic,
           correct,
+          stemText: qTextLines.join(' ').trim(),
+          rawBlock: resolved.text.trim(),
           searchText: `${qTextLines.join(' ')} ${topic} ${subtopic} ${sourceFile}`.toLowerCase(),
           explanationHtml: explanation.length ? parseMdSpan(explanation.join(' ')) : '',
           html: `
-            <div class="qp-item" data-file="${escapeHtml(sourceFile)}" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}" data-correct="${escapeHtml(correct)}" data-search="${escapeHtml(`${qTextLines.join(' ')} ${topic} ${subtopic} ${sourceFile}`.toLowerCase())}">
+            <div class="qp-item" data-qidx="${idx}" data-pin="${escapeHtml(pinKey)}" data-file="${escapeHtml(sourceFile)}" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}" data-correct="${escapeHtml(correct)}" data-search="${escapeHtml(`${qTextLines.join(' ')} ${topic} ${subtopic} ${sourceFile}`.toLowerCase())}">
               <div class="qp-stem">
                 <span class="qp-num">${escapeHtml(qNum)}.</span>
                 <div class="qp-stmt">${parseMdSpan(qTextLines.join(' '))}</div>
+                <button type="button" class="qp-mark-btn ${isMarked ? 'is-marked' : ''}" data-mark-pin="${escapeHtml(pinKey)}" title="Mark question for revision" aria-label="Mark question">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="${isMarked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+                </button>
               </div>
               <div class="qp-options ${autoOptClass}" data-auto-layout="${autoOptClass}">${optsHtml}</div>
               ${ansBlock}
@@ -938,7 +951,13 @@ function resolveElevateBlock(rawBlock) {
                 </div>
               </div>
             ` : ''}
-            <button type="button" class="btn btn-primary qp-test-launch-btn" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
+            <div class="qp-test-setup">
+              <label class="qp-time-wrap" title="Test duration in minutes (default: 1 min per question)">
+                <input type="number" id="qpTestMinsInput" class="qp-time-input" min="1" max="300" value="${Math.max(1, parsedCards.length)}" aria-label="Test duration in minutes" />
+                <span>m</span>
+              </label>
+              <button type="button" class="btn btn-primary qp-test-launch-btn" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
+            </div>
           </div>
           <div class="qp-controls-row2">
             <span class="qp-count-badge" id="qpCountBadge">${parsedCards.length} Questions</span>
@@ -994,6 +1013,7 @@ function resolveElevateBlock(rawBlock) {
               <span class="qp-test-badge">Test Mode</span>
               <span id="qpTestAttempted">Attempted: 0 / ${parsedCards.length}</span>
               <span id="qpTestTimer" class="qp-test-timer">00:00</span>
+              <button type="button" class="btn btn-ghost qp-pause-btn" id="qpPauseTestBtn" title="Pause or resume test timer">Pause</button>
             </div>
             <div class="qp-test-bar-actions">
               <button type="button" class="btn btn-ghost" id="qpExitTestBtn">Exit Test</button>
@@ -1001,7 +1021,16 @@ function resolveElevateBlock(rawBlock) {
             </div>
           </div>
           <div id="qpTestResult" class="qp-test-result hidden"></div>
-          <div class="qp-list" id="qpList">${parsedCards.map((c) => c.html).join('')}</div>
+          <div class="qp-list-wrap">
+            <div class="qp-list" id="qpList">${parsedCards.map((c) => c.html).join('')}</div>
+            <div id="qpPauseShield" class="qp-pause-shield hidden">
+              <div class="qp-pause-card">
+                <div class="qp-result-kicker">Test Paused</div>
+                <p>Take a quick break. Tap below when ready to resume.</p>
+                <button type="button" class="btn btn-primary" id="qpResumeFromShieldBtn">Resume Test</button>
+              </div>
+            </div>
+          </div>
           <div class="qp-print-key hidden" id="qpPrintKey"></div>
         </div>
       `;
@@ -1023,19 +1052,31 @@ function resolveElevateBlock(rawBlock) {
       const shuffleBtn = container.querySelector('#qpShuffleBtn');
       const toggleAllBtn = container.querySelector('#qpToggleAllSolBtn');
       const testModeBtn = container.querySelector('#qpTestModeBtn');
+      const testMinsInput = container.querySelector('#qpTestMinsInput');
       const testBar = container.querySelector('#qpTestBar');
       const testAttemptedEl = container.querySelector('#qpTestAttempted');
       const testTimerEl = container.querySelector('#qpTestTimer');
+      const pauseTestBtn = container.querySelector('#qpPauseTestBtn');
       const submitTestBtn = container.querySelector('#qpSubmitTestBtn');
       const exitTestBtn = container.querySelector('#qpExitTestBtn');
       const testResultEl = container.querySelector('#qpTestResult');
       const qpPaperEl = container.querySelector('.qp-paper');
       const qpListEl = container.querySelector('#qpList');
+      const pauseShieldEl = container.querySelector('#qpPauseShield');
+      const resumeFromShieldBtn = container.querySelector('#qpResumeFromShieldBtn');
 
       let testModeActive = false;
       let testSubmitted = false;
+      let testPaused = false;
       let testTimerId = null;
       let testSeconds = 0;
+      let testTotalSeconds = 0;
+      let testRemainingSeconds = 0;
+      let userEditedTestTime = false;
+
+      if (testMinsInput) {
+        testMinsInput.oninput = () => { userEditedTestTime = true; };
+      }
 
       const formatTimer = (sec) => {
         const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -1060,8 +1101,11 @@ function resolveElevateBlock(rawBlock) {
         stopTestTimer();
         testModeActive = false;
         testSubmitted = false;
+        testPaused = false;
         document.body.classList.remove('is-testing');
-        if (qpPaperEl) qpPaperEl.classList.remove('in-test');
+        if (qpPaperEl) qpPaperEl.classList.remove('in-test', 'is-paused');
+        if (pauseShieldEl) pauseShieldEl.classList.add('hidden');
+        if (pauseTestBtn) { pauseTestBtn.classList.add('hidden'); pauseTestBtn.textContent = 'Pause'; }
         if (testBar) testBar.classList.add('hidden');
         if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
         container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
@@ -1078,30 +1122,54 @@ function resolveElevateBlock(rawBlock) {
         stopTestTimer();
         testModeActive = true;
         testSubmitted = false;
+        testPaused = false;
         testSeconds = 0;
+        const rawMins = testMinsInput ? parseInt(testMinsInput.value, 10) : NaN;
+        const mins = Number.isFinite(rawMins) && rawMins >= 1 ? Math.min(300, rawMins) : visibleItems.length;
+        if (testMinsInput) testMinsInput.value = String(mins);
+        testTotalSeconds = mins * 60;
+        testRemainingSeconds = testTotalSeconds;
         document.body.classList.add('is-testing');
         container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
         container.querySelectorAll('.qp-sol').forEach((d) => { d.open = false; });
-        if (qpPaperEl) qpPaperEl.classList.add('in-test');
+        if (qpPaperEl) { qpPaperEl.classList.add('in-test'); qpPaperEl.classList.remove('is-paused'); }
+        if (pauseShieldEl) pauseShieldEl.classList.add('hidden');
         if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
         if (testBar) testBar.classList.remove('hidden');
+        if (pauseTestBtn) { pauseTestBtn.classList.remove('hidden'); pauseTestBtn.textContent = 'Pause'; }
+        if (exitTestBtn) exitTestBtn.classList.remove('hidden');
         if (submitTestBtn) submitTestBtn.classList.remove('hidden');
         [filterBtn, searchInput, regenBtn, shuffleBtn, toggleAllBtn].forEach((b) => { if (b) b.disabled = true; });
         if (filterPanel) filterPanel.classList.add('hidden');
         if (testModeBtn) testModeBtn.textContent = 'Restart Test';
-        if (testTimerEl) testTimerEl.textContent = '00:00';
+        if (testTimerEl) {
+          testTimerEl.textContent = formatTimer(testRemainingSeconds);
+          testTimerEl.classList.toggle('qp-timer-low', testRemainingSeconds <= 60);
+        }
         updateTestAttemptCount();
         testTimerId = setInterval(() => {
+          if (testPaused) return;
           testSeconds++;
-          if (testTimerEl) testTimerEl.textContent = formatTimer(testSeconds);
+          testRemainingSeconds = Math.max(0, testRemainingSeconds - 1);
+          if (testTimerEl) {
+            testTimerEl.textContent = formatTimer(testRemainingSeconds);
+            testTimerEl.classList.toggle('qp-timer-low', testRemainingSeconds <= 60);
+          }
+          if (testRemainingSeconds <= 0) {
+            submitTestMode(true);
+          }
         }, 1000);
       };
 
-      const submitTestMode = () => {
+      const submitTestMode = (autoSubmitted = false) => {
         if (!testModeActive || testSubmitted) return;
         stopTestTimer();
         testSubmitted = true;
-        if (qpPaperEl) qpPaperEl.classList.remove('in-test');
+        testPaused = false;
+        if (qpPaperEl) qpPaperEl.classList.remove('in-test', 'is-paused');
+        if (pauseShieldEl) pauseShieldEl.classList.add('hidden');
+        if (pauseTestBtn) pauseTestBtn.classList.add('hidden');
+        if (exitTestBtn) exitTestBtn.classList.add('hidden');
         if (submitTestBtn) submitTestBtn.classList.add('hidden');
         const visibleItems = [...container.querySelectorAll('.qp-item:not(.hidden)')];
         let correctCount = 0;
@@ -1136,19 +1204,86 @@ function resolveElevateBlock(rawBlock) {
         const attempted = correctCount + wrongCount;
         const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
         const attemptAccuracy = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
+
+        // Record ultra-compact pin-mapped analytics & mistakes (1 write per test, zero bloat)
+        try {
+          const chId = (state.currentChapter || '').slice(0, 2) || '00';
+          const topicMap = new Map();
+          const newPins = [];
+          const seenPins = [];
+          visibleItems.forEach((item) => {
+            const qIdx = parseInt(item.dataset.qidx || '-1', 10);
+            const cardObj = Number.isFinite(qIdx) && parsedCards[qIdx] ? parsedCards[qIdx] : null;
+            const tName = (item.dataset.topic || 'General').trim() || 'General';
+            const stName = (item.dataset.subtopic || '').trim();
+            const key = `${tName}|||${stName}`;
+            if (!topicMap.has(key)) topicMap.set(key, [tName, stName, 0, 0, 0]);
+            const stat = topicMap.get(key);
+            const cKey = (item.dataset.correct || '').trim().toUpperCase();
+            const isWrong = Boolean(item.querySelector('.qp-opt.is-wrong'));
+            const isCorrect = !isWrong && Boolean(item.querySelector('.qp-opt.is-correct'));
+            const rel = item.dataset.file || state.currentPath || '';
+            const shortFile = rel.includes('/') ? rel.split('/').slice(1).join('/') : rel;
+            const qNum = cardObj?.qNum || `Q${qIdx + 1}`;
+            const pinKey = item.dataset.pin || `${chId}/${shortFile}#${qNum}`;
+            let pickedKey = '';
+            if (isWrong) {
+              pickedKey = (item.querySelector('.qp-opt.is-wrong')?.dataset.optKey || '').toUpperCase();
+              stat[3] += 1;
+              seenPins.push(pinKey);
+            } else if (isCorrect) {
+              pickedKey = cKey;
+              stat[2] += 1;
+              seenPins.push(pinKey);
+            } else {
+              stat[4] += 1;
+            }
+            if (isWrong || !pickedKey) {
+              const preview = (cardObj?.stemText || item.querySelector('.qp-stmt')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 68);
+              newPins.push({ pinKey, val: [tName, stName, pickedKey, cKey, 1, preview] });
+            }
+          });
+          const attemptTuple = [
+            Math.floor(Date.now() / 1000),
+            chId,
+            (printTitleInput?.value || paperTitle || 'Test').trim().slice(0, 60),
+            total,
+            correctCount,
+            wrongCount,
+            testSeconds,
+            [...topicMap.values()],
+          ];
+          saveCompactTestRecord(attemptTuple, newPins, seenPins);
+        } catch {}
         const okPct = total > 0 ? (correctCount / total) * 100 : 0;
         const badPct = total > 0 ? (wrongCount / total) * 100 : 0;
-        const perfTag = accuracy >= 80 ? 'Excellent' : accuracy >= 55 ? 'Good Effort' : 'Needs Revision';
+        const isChill = accuracy >= 90;
+        const kickerText = accuracy === 100 ? 'Perfect Score' : accuracy >= 90 ? 'Outstanding' : 'Performance Summary';
+        const perfTag = accuracy === 100
+          ? '100% · Perfect'
+          : accuracy >= 90
+          ? `${accuracy}% · Outstanding`
+          : accuracy >= 75
+          ? `${accuracy}% · Great Job`
+          : accuracy >= 50
+          ? `${accuracy}% · Good Effort`
+          : `${accuracy}% · Needs Revision`;
+        const cheerText = accuracy === 100
+          ? 'Flawless 100% mastery! · '
+          : accuracy >= 90
+          ? `Strong ${accuracy}% score! · `
+          : '';
         if (testResultEl) {
+          testResultEl.classList.toggle('qp-result-chill', isChill);
           testResultEl.innerHTML = `
             <div class="qp-result-head">
               <div class="qp-result-title-group">
                 <div class="qp-result-badges">
-                  <span class="qp-result-kicker">Performance Summary</span>
+                  <span class="qp-result-kicker">${kickerText}</span>
                   <span class="qp-result-pill">${perfTag}</span>
                 </div>
                 <h3>${correctCount} <span class="qp-result-of">/ ${total}</span> <span class="qp-result-pct">(${accuracy}%)</span></h3>
-                <div class="qp-result-sub">Time: ${formatTimer(testSeconds)} · Attempt Accuracy: ${attemptAccuracy}%</div>
+                <div class="qp-result-sub">${cheerText}Time Used: ${formatTimer(testSeconds)} / ${formatTimer(testTotalSeconds)} · Attempt Accuracy: ${attemptAccuracy}%</div>
               </div>
               <div class="qp-result-actions">
                 <button type="button" class="btn btn-ghost" id="qpRetakeTestBtn">Retake</button>
@@ -1167,16 +1302,83 @@ function resolveElevateBlock(rawBlock) {
             </div>
           `;
           testResultEl.classList.remove('hidden');
+          if (isChill) {
+            const canvas = document.createElement('canvas');
+            canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99;';
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            document.body.appendChild(canvas);
+            const ctx = canvas.getContext('2d');
+            const colors = ['#26ccff', '#a25afd', '#ff5e7e', '#88ff5a', '#fcff42', '#ffa62d', '#ff36ff'];
+            const originX = canvas.width * 0.5;
+            const originY = canvas.height * 0.6;
+            const spreadRad = (60 * Math.PI) / 180;
+            const particles = Array.from({ length: 75 }, (_, idx) => {
+              const angle = -Math.PI / 2 + (Math.random() - 0.5) * spreadRad * 1.4;
+              const velocity = 11 + Math.random() * 14;
+              return {
+                x: originX,
+                y: originY,
+                vx: Math.cos(angle) * velocity,
+                vy: Math.sin(angle) * velocity,
+                size: 6 + Math.random() * 5,
+                color: colors[idx % colors.length],
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.22,
+                life: 1,
+              };
+            });
+            const tick = () => {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              let alive = false;
+              for (const p of particles) {
+                p.vx *= 0.96;
+                p.vy = p.vy * 0.96 + 0.42;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rot += p.vRot;
+                p.life -= 0.011;
+                if (p.life > 0 && p.y < canvas.height + 20) {
+                  alive = true;
+                  ctx.save();
+                  ctx.globalAlpha = Math.max(0, p.life);
+                  ctx.translate(p.x, p.y);
+                  ctx.rotate(p.rot);
+                  ctx.fillStyle = p.color;
+                  ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+                  ctx.restore();
+                }
+              }
+              if (alive) requestAnimationFrame(tick);
+              else canvas.remove();
+            };
+            requestAnimationFrame(tick);
+            if (!autoSubmitted) showToast(`Outstanding! ${accuracy}% Score`);
+          }
+          if (autoSubmitted) showToast("Time's up! Test auto-submitted");
           const retakeBtn = testResultEl.querySelector('#qpRetakeTestBtn');
           const finishBtn = testResultEl.querySelector('#qpFinishExitBtn');
           if (retakeBtn) retakeBtn.onclick = startTestMode;
           if (finishBtn) finishBtn.onclick = exitTestMode;
-          testResultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          requestAnimationFrame(() => {
+            if (el.contentArea) el.contentArea.scrollTo({ top: 0, behavior: 'smooth' });
+            else testResultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
         }
       };
 
+      const togglePauseTest = () => {
+        if (!testModeActive || testSubmitted) return;
+        testPaused = !testPaused;
+        if (pauseTestBtn) pauseTestBtn.textContent = testPaused ? 'Resume' : 'Pause';
+        if (qpPaperEl) qpPaperEl.classList.toggle('is-paused', testPaused);
+        if (pauseShieldEl) pauseShieldEl.classList.toggle('hidden', !testPaused);
+        showToast(testPaused ? 'Test paused' : 'Test resumed');
+      };
       if (testModeBtn) testModeBtn.onclick = startTestMode;
-      if (submitTestBtn) submitTestBtn.onclick = submitTestMode;
+      if (pauseTestBtn) pauseTestBtn.onclick = togglePauseTest;
+      if (resumeFromShieldBtn) resumeFromShieldBtn.onclick = togglePauseTest;
+      if (submitTestBtn) submitTestBtn.onclick = () => submitTestMode(false);
       if (exitTestBtn) exitTestBtn.onclick = exitTestMode;
 
       const getSelectedFilters = () => {
@@ -1192,12 +1394,23 @@ function resolveElevateBlock(rawBlock) {
       };
 
       const wireOptionPractice = () => {
+        container.querySelectorAll('[data-mark-pin]').forEach((mBtn) => {
+          mBtn.onclick = (e) => {
+            e.stopPropagation();
+            const nowMarked = toggleBookmarkPin(mBtn.dataset.markPin);
+            mBtn.classList.toggle('is-marked', nowMarked);
+            const svg = mBtn.querySelector('svg');
+            if (svg) svg.setAttribute('fill', nowMarked ? 'currentColor' : 'none');
+            showToast(nowMarked ? 'Question marked' : 'Mark removed');
+          };
+        });
         container.querySelectorAll('.qp-item').forEach((item) => {
           const correctKey = (item.dataset.correct || '').trim().toUpperCase();
           item.querySelectorAll('.qp-opt').forEach((btn) => {
             btn.onclick = () => {
               if (testModeActive) {
                 if (testSubmitted) return;
+                if (testPaused) { showToast('Resume test to select options'); return; }
                 const wasSelected = btn.classList.contains('is-selected');
                 item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected'));
                 if (!wasSelected) btn.classList.add('is-selected');
@@ -1281,6 +1494,9 @@ function resolveElevateBlock(rawBlock) {
         });
         if (printCountEl) printCountEl.textContent = String(shown);
         if (countBadge) countBadge.textContent = `${shown} Question${shown === 1 ? '' : 's'}`;
+        if (testMinsInput && !userEditedTestTime) {
+          testMinsInput.value = String(Math.max(1, shown));
+        }
         if (filterLabel) {
           const activeCount = files.size + topics.size + subtopics.size;
           filterLabel.textContent = activeCount > 0 ? `Filter (${activeCount})` : 'Filter';
@@ -1719,7 +1935,7 @@ function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, sho
     bar.className = 'subpage-bar hidden';
     el.contentArea.insertBefore(bar, el.readerView);
   }
-  const hasMenuItems = showEdit || showExport || showPrint;
+  const hasMenuItems = true;
   bar.innerHTML = `
     <div class="subpage-left">
       <button type="button" class="icon-btn" id="subpageBackBtn" title="Back" aria-label="Back">
@@ -1735,6 +1951,15 @@ function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, sho
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
           </button>
           <div id="subpageMoreMenu" class="more-menu hidden">
+            <div class="more-zoom-row" role="group" aria-label="Page Zoom">
+              <span class="more-zoom-label">Zoom</span>
+              <div class="more-zoom-controls">
+                <button type="button" class="more-zoom-btn" data-zoom-act="out" aria-label="Zoom out">−</button>
+                <button type="button" class="more-zoom-pct" data-zoom-act="reset" title="Reset to 100%">100%</button>
+                <button type="button" class="more-zoom-btn" data-zoom-act="in" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div class="more-divider"></div>
             ${showEdit ? `<button type="button" class="more-item" id="subpageEditBtn">Edit Note</button>` : ''}
             ${showPrint ? `<button type="button" class="more-item" id="subpagePrintBtn">Print / PDF</button>` : ''}
             ${showExport ? `<button type="button" class="more-item" id="subpageExportMdBtn">Export (.md)</button>` : ''}
@@ -1744,6 +1969,7 @@ function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, sho
       ` : ''}
     </div>
   `;
+  syncZoomUI();
   const backBtn = bar.querySelector('#subpageBackBtn');
   if (backBtn) backBtn.onclick = onBack;
   const fBtn = bar.querySelector('#subpageFlashBtn');
@@ -2157,6 +2383,43 @@ el.newChapterBtn.onclick = async () => {
 const SUN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 const MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 
+const ZOOM_STEPS = [75, 85, 90, 100, 110, 125, 150, 175];
+let pageZoomPct = (() => {
+  try {
+    const saved = parseInt(localStorage.getItem('tgt-page-zoom') || '100', 10);
+    return ZOOM_STEPS.includes(saved) ? saved : 100;
+  } catch { return 100; }
+})();
+
+function syncZoomUI() {
+  document.querySelectorAll('.more-zoom-pct').forEach((b) => { b.textContent = `${pageZoomPct}%`; });
+  document.querySelectorAll('[data-zoom-act="out"]').forEach((b) => { b.disabled = pageZoomPct <= ZOOM_STEPS[0]; });
+  document.querySelectorAll('[data-zoom-act="in"]').forEach((b) => { b.disabled = pageZoomPct >= ZOOM_STEPS[ZOOM_STEPS.length - 1]; });
+}
+
+function applyPageZoom(nextPct, persist = true) {
+  pageZoomPct = ZOOM_STEPS.includes(nextPct) ? nextPct : 100;
+  if (el.readerView) {
+    el.readerView.style.zoom = pageZoomPct === 100 ? '' : String(pageZoomPct / 100);
+  }
+  if (persist) {
+    try { localStorage.setItem('tgt-page-zoom', String(pageZoomPct)); } catch {}
+  }
+  syncZoomUI();
+}
+
+document.addEventListener('click', (e) => {
+  const zoomBtn = e.target.closest('[data-zoom-act]');
+  if (!zoomBtn) return;
+  const act = zoomBtn.dataset.zoomAct;
+  const idx = ZOOM_STEPS.indexOf(pageZoomPct);
+  if (act === 'in' && idx < ZOOM_STEPS.length - 1) applyPageZoom(ZOOM_STEPS[idx + 1]);
+  else if (act === 'out' && idx > 0) applyPageZoom(ZOOM_STEPS[idx - 1]);
+  else if (act === 'reset') applyPageZoom(100);
+}, true);
+
+applyPageZoom(pageZoomPct, false);
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);
@@ -2185,6 +2448,7 @@ if (el.moreMenuBtn) {
     e.stopPropagation();
     el.moreMenu.classList.toggle('hidden');
   };
+  if (el.moreMenu) el.moreMenu.onclick = (e) => e.stopPropagation();
   document.addEventListener('click', () => el.moreMenu.classList.add('hidden'));
   if (el.mobileFlashBtn) el.mobileFlashBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.flashModeBtn.click(); };
   el.mobileEditBtn.onclick = () => { el.moreMenu.classList.add('hidden'); openEditor(); };
@@ -3229,7 +3493,7 @@ function renderHome() {
     <button class="quick-card quick-card-primary home-continue-card" data-open-file="${escapeHtml(lastRead.path)}" data-chapter="${escapeHtml(lastRead.chapter || '')}">
       <div class="home-continue-top">
         <span class="quick-card-label">Continue Studying</span>
-        <span class="quick-card-sub">Resume →</span>
+        <span class="quick-card-sub">Resume</span>
       </div>
       <strong class="quick-card-title">${escapeHtml(lastRead.title)}</strong>
     </button>
@@ -3386,9 +3650,6 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes',
         </div>
         <div class="folder-item-bottom">
           <span class="folder-item-meta">${metaLabel}</span>
-          <span class="folder-item-arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </span>
         </div>
       </div>
     `;
@@ -3416,7 +3677,9 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes',
       <div class="folder-list">${renderFolderCards(noteTopics, false) || '<p>No notes in this chapter yet.</p>'}</div>
     </div>
     <div id="folderQbankPane" class="${initialTab === 'qbank' ? '' : 'hidden'}">
-      <div style="margin-bottom:12px;display:flex;justify-content:flex-end;">
+      <div style="margin-bottom:12px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost" id="folderCustomTestBtn">Custom Test</button>
+        <button type="button" class="btn btn-ghost" id="folderMistakesBtn">Mistakes &amp; Analytics</button>
         <button type="button" class="btn btn-ghost" id="folderGlobalQbankBtn">Show Global Question Bank</button>
       </div>
       <div class="folder-list">${renderFolderCards(qbankTopics, true) || '<p>No question bank files in this chapter yet.</p>'}</div>
@@ -3507,6 +3770,10 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes',
   }
   const fGlobalQb = document.getElementById('folderGlobalQbankBtn');
   if (fGlobalQb) fGlobalQb.onclick = () => loadChapterQbankHub(ch.folder);
+  const fCustom = document.getElementById('folderCustomTestBtn');
+  if (fCustom) fCustom.onclick = () => loadCustomTestBuilder([ch.folder]);
+  const fMistakes = document.getElementById('folderMistakesBtn');
+  if (fMistakes) fMistakes.onclick = () => loadTestAnalyticsView(ch.folder);
 
   const fIdx = document.getElementById('folderIndexBtn');
   if (fIdx) fIdx.onclick = () => loadChapterIndex(ch.folder);
@@ -3586,7 +3853,6 @@ async function loadChapterQbankHub(chapterFolder, pushHash = true, restoreScroll
             <button type="button" class="folder-action-btn danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}" title="Delete file" aria-label="Delete ${escapeHtml(cleanTitle)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
             </button>
-            <span class="folder-item-arrow">→</span>
           </div>
         </div>
         <div class="folder-item-title">${escapeHtml(cleanTitle)}</div>
@@ -3757,6 +4023,676 @@ function showHome(pushHash = true, restoreScroll = false) {
   applyScrollPolicy({ restoreScroll });
 }
 
+// ===== Ultra-Compact Pin-Mapped Test Analytics & Mistake Bank =====
+const TEST_HISTORY_KEY = 'tgt-test-history-v2';
+
+function getLocalTestHistory() {
+  try {
+    const raw = localStorage.getItem(TEST_HISTORY_KEY);
+    if (!raw) return { a: [], m: {}, x: [], s: [], b: [] };
+    const p = JSON.parse(raw);
+    return {
+      a: Array.isArray(p.a) ? p.a : [],
+      m: p.m && typeof p.m === 'object' ? p.m : {},
+      x: Array.isArray(p.x) ? p.x : [],
+      s: Array.isArray(p.s) ? p.s : [],
+      b: Array.isArray(p.b) ? p.b : [],
+    };
+  } catch {
+    return { a: [], m: {}, x: [], s: [], b: [] };
+  }
+}
+
+function setLocalTestHistory(hist) {
+  try {
+    localStorage.setItem(TEST_HISTORY_KEY, JSON.stringify(hist));
+  } catch {}
+}
+
+async function fetchTestHistory() {
+  const local = getLocalTestHistory();
+  try {
+    const res = await fetch('/api/test-history');
+    if (res.ok) {
+      const remote = await res.json();
+      const attMap = new Map();
+      [...(remote.a || []), ...local.a].forEach((row) => {
+        if (Array.isArray(row) && row[0]) attMap.set(`${row[0]}_${row[1]}`, row);
+      });
+      const a = [...attMap.values()].sort((x, y) => (y[0] || 0) - (x[0] || 0)).slice(0, 60);
+      const m = { ...(remote.m || {}), ...local.m };
+      const x = [...new Set([...(remote.x || []), ...local.x])].slice(0, 500);
+      const s = [...new Set([...(remote.s || []), ...local.s])].slice(0, 2000);
+      const b = [...new Set([...(remote.b || []), ...local.b])].slice(0, 1000);
+      const merged = { a, m, x, s, b };
+      setLocalTestHistory(merged);
+      return merged;
+    }
+  } catch {}
+  return local;
+}
+
+async function syncTestHistoryRemote(hist) {
+  setLocalTestHistory(hist);
+  try {
+    await fetch('/api/test-history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(hist),
+    });
+  } catch {}
+}
+
+async function saveCompactTestRecord(attemptTuple, newPins, seenPins = []) {
+  const cur = getLocalTestHistory();
+  cur.a = [attemptTuple, ...cur.a].slice(0, 60);
+  const xSet = new Set(cur.x || []);
+  for (const { pinKey, val } of newPins) {
+    xSet.delete(pinKey);
+    const prev = cur.m[pinKey];
+    cur.m[pinKey] = prev ? [val[0], val[1], val[2], val[3], (prev[4] || 1) + 1, val[5]] : val;
+  }
+  const keys = Object.keys(cur.m);
+  if (keys.length > 300) {
+    keys.slice(0, keys.length - 300).forEach((k) => delete cur.m[k]);
+  }
+  cur.x = [...xSet];
+  cur.s = [...new Set([...(cur.s || []), ...seenPins])].slice(0, 2000);
+  await syncTestHistoryRemote(cur);
+}
+
+function toggleBookmarkPin(pinKey) {
+  const cur = getLocalTestHistory();
+  const bSet = new Set(cur.b || []);
+  const added = !bSet.has(pinKey);
+  if (added) bSet.add(pinKey);
+  else bSet.delete(pinKey);
+  cur.b = [...bSet].slice(0, 1000);
+  syncTestHistoryRemote(cur);
+  return added;
+}
+
+function resolveChapterById(chId) {
+  return state.index?.chapters?.find((c) => c.id === chId || c.folder.startsWith(`${chId}-`)) || null;
+}
+
+async function hydratePinBlocks(pins) {
+  const byRel = new Map();
+  for (const p of pins) {
+    const [chAndFile, qNum] = p.pinKey.split('#');
+    const slash = chAndFile.indexOf('/');
+    const chId = slash > 0 ? chAndFile.slice(0, slash) : '';
+    const file = slash > 0 ? chAndFile.slice(slash + 1) : chAndFile;
+    const ch = resolveChapterById(chId);
+    const rel = ch ? `${ch.folder}/${file}` : '';
+    if (!rel) continue;
+    if (!byRel.has(rel)) byRel.set(rel, []);
+    byRel.get(rel).push({ qNum, preview: p.preview || '', chFolder: ch?.folder || '' });
+  }
+  const blocks = [];
+  let firstChapter = null;
+  for (const [rel, wanted] of byRel.entries()) {
+    let md = getCachedFile(rel);
+    if (md === null) {
+      try {
+        const res = await fetch(`/api/file?path=${encodeURIComponent(rel)}`);
+        if (res.ok) {
+          const d = await res.json();
+          md = d.content || '';
+          setCachedFile(rel, md);
+        }
+      } catch {}
+    }
+    if (!md) continue;
+    const rawBlocks = md.split(/\n-{3,}\n/).map((b) => b.trim()).filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
+    for (const w of wanted) {
+      if (!firstChapter) firstChapter = w.chFolder;
+      const numDigits = (w.qNum || '').replace(/\D+/g, '');
+      let match = numDigits ? rawBlocks.find((b) => new RegExp(`^Q(?:uestion)?\\s*${numDigits}\\b`, 'im').test(b)) : null;
+      if (!match && w.preview) {
+        const snippet = w.preview.slice(0, 24);
+        match = rawBlocks.find((b) => b.includes(snippet));
+      }
+      if (match) blocks.push(match);
+    }
+  }
+  return { blocks, firstChapter };
+}
+
+async function launchRetestFromPins(pins, titleLabel = 'Mistake Bank Re-Test') {
+  showToast('Loading missed questions...');
+  const { blocks, firstChapter } = await hydratePinBlocks(pins);
+  if (!blocks.length) {
+    showToast('Could not locate source questions');
+    return;
+  }
+  state.view = 'reader';
+  state.currentPath = '__retest__/mistakes';
+  state.currentChapter = firstChapter;
+  const combinedMd = `Title: ${titleLabel}\nTime: ${blocks.length}\n\n` + blocks.join('\n\n---\n\n');
+  state.currentContent = combinedMd;
+  document.body.classList.remove('is-editing', 'is-testing');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+  renderMarkdownInto(el.readerView, combinedMd, state.currentChapter);
+  setSubpageBar({
+    title: titleLabel,
+    onBack: () => loadTestAnalyticsView(null, true, true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+    showExport: false,
+  });
+  updateMobileNavState();
+  resetContentScroll();
+  requestAnimationFrame(() => {
+    const startBtn = document.getElementById('qpTestModeBtn');
+    if (startBtn) startBtn.click();
+  });
+}
+
+async function loadTestAnalyticsView(filterChapter = null, pushHash = true, restoreScroll = false) {
+  saveCurrentScrollPosition();
+  state.view = 'reader';
+  state.currentPath = filterChapter ? `__analytics__/${filterChapter}` : '__analytics__';
+  state.currentChapter = filterChapter || null;
+  state.currentContent = '';
+
+  if (pushHash) setAppHash(filterChapter ? `#analytics=${encodeURIComponent(filterChapter)}` : '#analytics');
+  document.body.classList.remove('is-editing', 'is-qbank', 'is-testing');
+  el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = true;
+
+  const hist = await fetchTestHistory();
+  let selectedChapterId = filterChapter ? filterChapter.slice(0, 2) : 'all';
+  let activeTab = 'chapters';
+
+  const renderAnalytics = () => {
+    const masteredSet = new Set(hist.x || []);
+    const attempts = selectedChapterId === 'all'
+      ? (hist.a || [])
+      : (hist.a || []).filter((r) => r[1] === selectedChapterId);
+
+    const totalTests = attempts.length;
+    const totalQ = attempts.reduce((s, r) => s + (r[3] || 0), 0);
+    const totalCorrect = attempts.reduce((s, r) => s + (r[4] || 0), 0);
+    const overallAcc = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
+
+    const topicAgg = new Map();
+    for (const r of attempts) {
+      const chObj = resolveChapterById(r[1]);
+      const chName = chObj ? chObj.title : `Ch ${r[1]}`;
+      for (const ts of (r[7] || [])) {
+        const [tName, stName, c, w, sk] = ts;
+        const key = `${chName}|||${tName || 'General'}|||${stName || ''}`;
+        if (!topicAgg.has(key)) {
+          topicAgg.set(key, { chapter: chName, topic: tName || 'General', subtopic: stName || '', correct: 0, wrong: 0, skipped: 0, total: 0 });
+        }
+        const cur = topicAgg.get(key);
+        cur.correct += c || 0;
+        cur.wrong += w || 0;
+        cur.skipped += sk || 0;
+        cur.total += (c || 0) + (w || 0) + (sk || 0);
+      }
+    }
+
+    const topicRows = [...topicAgg.values()].sort((a, b) => (a.correct / (a.total || 1)) - (b.correct / (b.total || 1)));
+    const mistakes = Object.entries(hist.m || {})
+      .filter(([pinKey]) => !masteredSet.has(pinKey) && (selectedChapterId === 'all' || pinKey.startsWith(`${selectedChapterId}/`)))
+      .map(([pinKey, val]) => {
+        const [chAndFile, qNum] = pinKey.split('#');
+        const chId = chAndFile.split('/')[0];
+        const file = chAndFile.split('/').slice(1).join('/');
+        const chObj = resolveChapterById(chId);
+        return {
+          pinKey,
+          chId,
+          chFolder: chObj?.folder || '',
+          chTitle: chObj?.title || `Ch ${chId}`,
+          relPath: chObj ? `${chObj.folder}/${file}` : '',
+          qNum: qNum || '',
+          topic: val[0] || 'General',
+          subtopic: val[1] || '',
+          pickedKey: val[2] || '',
+          correctKey: val[3] || '',
+          count: val[4] || 1,
+          preview: val[5] || '',
+        };
+      });
+
+    const chapterOptions = ['<option value="all">All Chapters</option>'];
+    const allChapters = (state.index?.chapters || []).filter((c) => selectedChapterId === 'all' || c.id === selectedChapterId);
+    (state.index?.chapters || []).forEach((c) => {
+      chapterOptions.push(`<option value="${escapeHtml(c.id)}" ${selectedChapterId === c.id ? 'selected' : ''}>${escapeHtml(c.title)}</option>`);
+    });
+
+    const seenSet = new Set(hist.s || []);
+    const markedSet = new Set(hist.b || []);
+    const chaptersHtml = allChapters.map((ch) => {
+      const chId = ch.id || ch.folder.slice(0, 2);
+      const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
+      const totalBankQs = qbFiles.reduce((s, t) => s + (typeof t.questionCount === 'number' ? t.questionCount : 0), 0);
+      const noteCount = ch.topics.filter((t) => !t.isQuestionBank).length;
+      const chSeen = [...seenSet].filter((k) => k.startsWith(`${chId}/`)).length;
+      const chWrong = Object.keys(hist.m || {}).filter((k) => !masteredSet.has(k) && k.startsWith(`${chId}/`)).length;
+      const chMarked = [...markedSet].filter((k) => k.startsWith(`${chId}/`)).length;
+      const chAttempts = (hist.a || []).filter((r) => r[1] === chId);
+      const chQ = chAttempts.reduce((s, r) => s + (r[3] || 0), 0);
+      const chCorrect = chAttempts.reduce((s, r) => s + (r[4] || 0), 0);
+      const chAcc = chQ > 0 ? Math.round((chCorrect / chQ) * 100) : null;
+      const chTopics = [...new Set(
+        chAttempts.flatMap((r) => (r[7] || []).map((ts) => ts[0]).filter(Boolean))
+      )];
+      const unattempted = Math.max(0, totalBankQs - chSeen);
+      return `
+        <div class="ana-topic-card">
+          <div class="ana-topic-top">
+            <div>
+              <div class="ana-topic-ch">${noteCount} Notes · ${qbFiles.length} Q-Bank${qbFiles.length === 1 ? '' : 's'}</div>
+              <div class="ana-topic-name">${escapeHtml(ch.title)}</div>
+            </div>
+            <div class="ana-topic-pct">${chAcc !== null ? `${chAcc}%` : '—'}</div>
+          </div>
+          <div class="ana-ch-stats">
+            <span>Total Qs: <strong>${totalBankQs}</strong></span>
+            <span>Attempted: <strong>${chSeen}</strong></span>
+            <span>Unattempted: <strong>${unattempted}</strong></span>
+            <span class="ana-picked">Wrong: <strong>${chWrong}</strong></span>
+            <span>Marked: <strong>${chMarked}</strong></span>
+          </div>
+          ${chTopics.length ? `<div class="ana-ch-topics">${chTopics.map((t) => `<span class="ana-ch-pill">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+          <div class="ana-ch-actions">
+            <button type="button" class="btn btn-ghost ana-master-btn" data-ana-filter-ch="${escapeHtml(chId)}">Topic Breakdown</button>
+            <button type="button" class="btn btn-ghost ana-master-btn" data-ana-custom-ch="${escapeHtml(ch.folder)}">Custom Test</button>
+          </div>
+        </div>
+      `;
+    }).join('') || '<p class="ana-empty">No chapters found.</p>';
+
+    const topicsHtml = topicRows.length
+      ? topicRows.map((r) => {
+          const acc = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
+          const barClass = acc >= 75 ? 'ana-bar-ok' : acc >= 50 ? 'ana-bar-mid' : 'ana-bar-bad';
+          return `
+            <div class="ana-topic-card">
+              <div class="ana-topic-top">
+                <div>
+                  <div class="ana-topic-ch">${escapeHtml(r.chapter)}${r.subtopic ? ` · ${escapeHtml(r.subtopic)}` : ''}</div>
+                  <div class="ana-topic-name">${escapeHtml(r.topic)}</div>
+                </div>
+                <div class="ana-topic-pct">${acc}%</div>
+              </div>
+              <div class="ana-bar"><span class="${barClass}" style="width:${acc}%"></span></div>
+              <div class="ana-topic-meta">${r.correct} correct · ${r.wrong} wrong · ${r.skipped} skipped (${r.total} Qs)</div>
+            </div>
+          `;
+        }).join('')
+      : '<p class="ana-empty">No topic data yet. Complete a test in Test Mode to see weak &amp; strong topics.</p>';
+
+    const mistakesHtml = mistakes.length
+      ? `
+        <div class="ana-mistake-bar">
+          <span>${mistakes.length} active mistake pin${mistakes.length === 1 ? '' : 's'}</span>
+          <button type="button" class="btn btn-primary" id="anaRetestAllBtn">Re-Test All Mistakes (${mistakes.length})</button>
+        </div>
+        <div class="ana-mistake-list">
+          ${mistakes.map((m) => `
+            <div class="ana-mistake-card">
+              <div class="ana-mistake-head">
+                <span class="ana-topic-ch">${escapeHtml(m.chTitle)} · ${escapeHtml(m.qNum)} · ${escapeHtml(m.topic)}${m.subtopic ? ` (${escapeHtml(m.subtopic)})` : ''}</span>
+                <div class="ana-mistake-badges">
+                  ${m.count > 1 ? `<span class="ana-repeat-pill">Missed ${m.count}×</span>` : ''}
+                  ${m.relPath ? `<button type="button" class="btn btn-ghost ana-master-btn" data-open-pin-rel="${escapeHtml(m.relPath)}" data-open-pin-ch="${escapeHtml(m.chFolder)}">Open</button>` : ''}
+                  <button type="button" class="btn btn-ghost ana-master-btn" data-master-id="${escapeHtml(m.pinKey)}">Mastered</button>
+                </div>
+              </div>
+              <div class="ana-mistake-stem">${escapeHtml(m.preview)}${m.preview.length >= 66 ? '…' : ''}</div>
+              <div class="ana-mistake-ans">
+                <span class="ana-picked">${m.pickedKey ? `Your Ans: <strong>${escapeHtml(m.pickedKey)}</strong>` : 'Skipped'}</span>
+                <span class="ana-correct">Correct: <strong>${escapeHtml(m.correctKey || '—')}</strong></span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '<p class="ana-empty">Zero active mistakes! Everything here is mastered or no tests submitted yet.</p>';
+
+    const historyHtml = attempts.length
+      ? attempts.map((r) => {
+          const [ts, chId, title, total, correct, wrong, timeUsed] = r;
+          const skipped = Math.max(0, (total || 0) - (correct || 0) - (wrong || 0));
+          const acc = total > 0 ? Math.round((correct / total) * 100) : 0;
+          const chObj = resolveChapterById(chId);
+          const dt = ts ? new Date(ts * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+          return `
+            <div class="ana-history-card">
+              <div class="ana-topic-top">
+                <div>
+                  <div class="ana-topic-ch">${escapeHtml(chObj ? chObj.title : `Ch ${chId}`)} · ${escapeHtml(dt)}</div>
+                  <div class="ana-topic-name">${escapeHtml(title || 'Test Attempt')}</div>
+                </div>
+                <div class="ana-topic-pct">${acc}%</div>
+              </div>
+              <div class="ana-topic-meta">${correct}/${total} correct · ${wrong} wrong · ${skipped} skipped · Time ${Math.floor((timeUsed || 0) / 60)}m ${(timeUsed || 0) % 60}s</div>
+            </div>
+          `;
+        }).join('')
+      : '<p class="ana-empty">No tests recorded yet.</p>';
+
+    el.readerView.innerHTML = `
+      <div class="ana-hub">
+        <div class="ana-summary-grid">
+          <div class="ana-stat-card"><strong>${totalTests}</strong><span>Tests Taken</span></div>
+          <div class="ana-stat-card"><strong>${overallAcc}%</strong><span>Overall Accuracy</span></div>
+          <div class="ana-stat-card"><strong>${mistakes.length}</strong><span>Active Mistakes</span></div>
+        </div>
+        <div class="ana-controls-row">
+          <div class="folder-tabs" role="tablist">
+            <button type="button" class="folder-tab ${activeTab === 'chapters' ? 'active' : ''}" data-ana-tab="chapters">Chapters</button>
+            <button type="button" class="folder-tab ${activeTab === 'topics' ? 'active' : ''}" data-ana-tab="topics">Topics</button>
+            <button type="button" class="folder-tab ${activeTab === 'mistakes' ? 'active' : ''}" data-ana-tab="mistakes">Mistakes (${mistakes.length})</button>
+            <button type="button" class="folder-tab ${activeTab === 'history' ? 'active' : ''}" data-ana-tab="history">History (${attempts.length})</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="anaChapterSelect" class="qp-filter-select" aria-label="Filter by chapter">
+              ${chapterOptions.join('')}
+            </select>
+            <button type="button" class="btn btn-primary" id="anaOpenBuilderBtn">Custom Test</button>
+          </div>
+        </div>
+        <div class="ana-body">
+          ${activeTab === 'chapters' ? chaptersHtml : activeTab === 'topics' ? topicsHtml : activeTab === 'mistakes' ? mistakesHtml : historyHtml}
+        </div>
+      </div>
+    `;
+
+    el.readerView.querySelectorAll('[data-ana-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        activeTab = btn.dataset.anaTab;
+        renderAnalytics();
+      };
+    });
+    el.readerView.querySelectorAll('[data-ana-filter-ch]').forEach((btn) => {
+      btn.onclick = () => {
+        selectedChapterId = btn.dataset.anaFilterCh;
+        activeTab = 'topics';
+        renderAnalytics();
+      };
+    });
+    el.readerView.querySelectorAll('[data-ana-custom-ch]').forEach((btn) => {
+      btn.onclick = () => loadCustomTestBuilder([btn.dataset.anaCustomCh]);
+    });
+    const chSel = el.readerView.querySelector('#anaChapterSelect');
+    if (chSel) {
+      chSel.onchange = () => {
+        selectedChapterId = chSel.value;
+        renderAnalytics();
+      };
+    }
+    const retestBtn = el.readerView.querySelector('#anaRetestAllBtn');
+    if (retestBtn) {
+      retestBtn.onclick = () => launchRetestFromPins(mistakes, 'Mistake Bank Re-Test');
+    }
+    const builderBtn = el.readerView.querySelector('#anaOpenBuilderBtn');
+    if (builderBtn) {
+      builderBtn.onclick = () => loadCustomTestBuilder(selectedChapterId !== 'all' ? [resolveChapterById(selectedChapterId)?.folder].filter(Boolean) : []);
+    }
+    el.readerView.querySelectorAll('[data-open-pin-rel]').forEach((btn) => {
+      btn.onclick = () => loadFile(btn.dataset.openPinRel, btn.dataset.openPinCh);
+    });
+    el.readerView.querySelectorAll('[data-master-id]').forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.masterId;
+        if (!id) return;
+        hist.x = [...new Set([...(hist.x || []), id])];
+        await syncTestHistoryRemote(hist);
+        renderAnalytics();
+        showToast('Marked as mastered');
+      };
+    });
+  };
+
+  renderAnalytics();
+  setSubpageBar({
+    title: 'Test Analytics & Mistakes',
+    onBack: () => filterChapter ? loadChapterFolder(filterChapter, true, 'qbank', true) : showHome(true, true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+    showExport: false,
+  });
+  renderSidebar();
+  updateMobileNavState();
+  applyScrollPolicy({ restoreScroll });
+}
+
+const openAnalyticsBtn = document.getElementById('openAnalyticsBtn');
+if (openAnalyticsBtn) {
+  openAnalyticsBtn.onclick = () => {
+    loadTestAnalyticsView(null, true);
+    if (window.innerWidth <= 767) toggleSidebar(false);
+  };
+}
+const openCustomTestBtn = document.getElementById('openCustomTestBtn');
+if (openCustomTestBtn) {
+  openCustomTestBtn.onclick = () => {
+    loadCustomTestBuilder([], true);
+    if (window.innerWidth <= 767) toggleSidebar(false);
+  };
+}
+
+async function loadCustomTestBuilder(initialChapters = [], pushHash = true, restoreScroll = false) {
+  saveCurrentScrollPosition();
+  state.view = 'reader';
+  state.currentPath = '__custom_test__';
+  state.currentChapter = initialChapters[0] || null;
+  state.currentContent = '';
+
+  if (pushHash) setAppHash('#custom-test');
+  document.body.classList.remove('is-editing', 'is-qbank', 'is-testing');
+  el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = true;
+
+  const hist = await fetchTestHistory();
+  const chaptersWithQb = (state.index?.chapters || []).filter((ch) => ch.topics.some((t) => t.isQuestionBank));
+  const selectedFolders = new Set(initialChapters.length ? initialChapters : (chaptersWithQb[0] ? [chaptersWithQb[0].folder] : []));
+  const selectedCats = new Set(['all']);
+  let shuffleOn = true;
+  let maxQs = 0;
+
+  const toggleCat = (cat) => {
+    if (cat === 'all') {
+      selectedCats.clear();
+      selectedCats.add('all');
+    } else {
+      selectedCats.delete('all');
+      if (selectedCats.has(cat)) selectedCats.delete(cat);
+      else selectedCats.add(cat);
+      if (selectedCats.size === 0) selectedCats.add('all');
+    }
+  };
+
+  const renderBuilder = () => {
+    const chChips = chaptersWithQb.map((ch) => {
+      const active = selectedFolders.has(ch.folder);
+      return `<button type="button" class="ctb-chip ${active ? 'active' : ''}" data-ctb-ch="${escapeHtml(ch.folder)}">${escapeHtml(ch.title)}</button>`;
+    }).join('');
+
+    const cats = [
+      { id: 'all', label: 'All' },
+      { id: 'wrong', label: 'Wrong' },
+      { id: 'marked', label: 'Marked' },
+      { id: 'unattempted', label: 'Unattempted' },
+    ];
+    const catChips = cats.map((c) => `
+      <button type="button" class="ctb-chip ${selectedCats.has(c.id) ? 'active' : ''}" data-ctb-cat="${c.id}">${c.label}</button>
+    `).join('');
+
+    el.readerView.innerHTML = `
+      <div class="ctb-wrap">
+        <div class="ctb-section">
+          <div class="ctb-head">
+            <span>1. Select Chapters (${selectedFolders.size})</span>
+            <div class="ctb-head-actions">
+              <button type="button" class="btn btn-ghost" id="ctbSelectAllBtn">All</button>
+              <button type="button" class="btn btn-ghost" id="ctbClearAllBtn">Clear</button>
+            </div>
+          </div>
+          <div class="ctb-chips">${chChips || '<p class="ana-empty">No Question Banks found.</p>'}</div>
+        </div>
+
+        <div class="ctb-section">
+          <div class="ctb-head"><span>2. Question Categories</span></div>
+          <div class="ctb-chips">${catChips}</div>
+        </div>
+
+        <div class="ctb-section ctb-opts-row">
+          <label class="ctb-toggle">
+            <input type="checkbox" id="ctbShuffleCb" ${shuffleOn ? 'checked' : ''} />
+            <span>Shuffle Questions</span>
+          </label>
+          <select id="ctbLimitSel" class="qp-filter-select" aria-label="Max questions">
+            <option value="0" ${maxQs === 0 ? 'selected' : ''}>Questions: All Matched</option>
+            <option value="10" ${maxQs === 10 ? 'selected' : ''}>Max: 10 Questions</option>
+            <option value="20" ${maxQs === 20 ? 'selected' : ''}>Max: 20 Questions</option>
+            <option value="30" ${maxQs === 30 ? 'selected' : ''}>Max: 30 Questions</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="ctbLaunchBtn">Start Custom Test</button>
+        </div>
+      </div>
+    `;
+
+    el.readerView.querySelectorAll('[data-ctb-ch]').forEach((btn) => {
+      btn.onclick = () => {
+        const f = btn.dataset.ctbCh;
+        if (selectedFolders.has(f)) selectedFolders.delete(f);
+        else selectedFolders.add(f);
+        renderBuilder();
+      };
+    });
+    el.readerView.querySelector('#ctbSelectAllBtn')?.addEventListener('click', () => {
+      chaptersWithQb.forEach((c) => selectedFolders.add(c.folder));
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbClearAllBtn')?.addEventListener('click', () => {
+      selectedFolders.clear();
+      renderBuilder();
+    });
+    el.readerView.querySelectorAll('[data-ctb-cat]').forEach((btn) => {
+      btn.onclick = () => {
+        toggleCat(btn.dataset.ctbCat);
+        renderBuilder();
+      };
+    });
+    const shCb = el.readerView.querySelector('#ctbShuffleCb');
+    if (shCb) shCb.onchange = () => { shuffleOn = shCb.checked; };
+    const limSel = el.readerView.querySelector('#ctbLimitSel');
+    if (limSel) limSel.onchange = () => { maxQs = parseInt(limSel.value, 10) || 0; };
+    const launchBtn = el.readerView.querySelector('#ctbLaunchBtn');
+    if (launchBtn) {
+      launchBtn.onclick = async () => {
+        if (!selectedFolders.size) {
+          showToast('Select at least one chapter');
+          return;
+        }
+        launchBtn.disabled = true;
+        launchBtn.textContent = 'Building...';
+        try {
+          const wrongSet = new Set(Object.keys(hist.m || {}).filter((k) => !(hist.x || []).includes(k)));
+          const markedSet = new Set(hist.b || []);
+          const seenSet = new Set(hist.s || []);
+          const useAll = selectedCats.has('all');
+          const matchedBlocks = [];
+
+          for (const folder of selectedFolders) {
+            const ch = chaptersWithQb.find((c) => c.folder === folder);
+            if (!ch) continue;
+            const chId = ch.id || folder.slice(0, 2);
+            const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
+            for (const qf of qbFiles) {
+              const md = await fetchNoteContentForExport(qf.relPath);
+              const blocks = md.split(/\n-{3,}\n/).map((b) => b.trim()).filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
+              blocks.forEach((blk, idx) => {
+                const qHdr = blk.match(/^Q(?:uestion)?\s*(\d+)\b/im);
+                const qNum = qHdr ? `Q${qHdr[1]}` : `Q${idx + 1}`;
+                const pinKey = `${chId}/${qf.file}#${qNum}`;
+                const ok = useAll ||
+                  (selectedCats.has('wrong') && wrongSet.has(pinKey)) ||
+                  (selectedCats.has('marked') && markedSet.has(pinKey)) ||
+                  (selectedCats.has('unattempted') && !seenSet.has(pinKey));
+                if (ok) matchedBlocks.push(`__FILE__: ${qf.relPath}\n${blk}`);
+              });
+            }
+          }
+
+          if (!matchedBlocks.length) {
+            showToast('No questions matched selected categories');
+            launchBtn.disabled = false;
+            launchBtn.textContent = 'Start Custom Test';
+            return;
+          }
+          if (shuffleOn) {
+            for (let k = matchedBlocks.length - 1; k > 0; k--) {
+              const r = Math.floor(Math.random() * (k + 1));
+              [matchedBlocks[k], matchedBlocks[r]] = [matchedBlocks[r], matchedBlocks[k]];
+            }
+          }
+          const finalBlocks = maxQs > 0 ? matchedBlocks.slice(0, maxQs) : matchedBlocks;
+          const titleLabel = selectedFolders.size === 1
+            ? `${resolveChapterById([...selectedFolders][0].slice(0, 2))?.title || 'Chapter'} — Custom Test`
+            : `Multi-Chapter Custom Test (${selectedFolders.size} Ch)`;
+          state.view = 'reader';
+          state.currentPath = '__custom_test__/active';
+          state.currentChapter = [...selectedFolders][0];
+          const combinedMd = `Title: ${titleLabel}\nTime: ${finalBlocks.length}\n\n` + finalBlocks.join('\n\n---\n\n');
+          state.currentContent = combinedMd;
+          renderMarkdownInto(el.readerView, combinedMd, state.currentChapter);
+          setSubpageBar({
+            title: titleLabel,
+            onBack: () => loadCustomTestBuilder([...selectedFolders], true, true),
+            showFlash: false,
+            showEdit: false,
+            showPrint: true,
+            showExport: false,
+          });
+          updateMobileNavState();
+          resetContentScroll();
+          requestAnimationFrame(() => {
+            const startBtn = document.getElementById('qpTestModeBtn');
+            if (startBtn) startBtn.click();
+          });
+        } catch (err) {
+          showToast(err.message || 'Failed to build test');
+          launchBtn.disabled = false;
+          launchBtn.textContent = 'Start Custom Test';
+        }
+      };
+    }
+  };
+
+  renderBuilder();
+  setSubpageBar({
+    title: 'Custom Test Builder',
+    onBack: () => initialChapters[0] ? loadChapterFolder(initialChapters[0], true, 'qbank', true) : loadTestAnalyticsView(null, true, true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: false,
+    showExport: false,
+  });
+  renderSidebar();
+  updateMobileNavState();
+  applyScrollPolicy({ restoreScroll });
+}
+
 if (el.homeBtn) {
   el.homeBtn.onclick = () => showHome(true);
 }
@@ -3795,6 +4731,16 @@ async function routeFromHash(restoreScroll = false) {
       await loadChapterQbankHub(folder, false, restoreScroll);
       return;
     }
+  }
+  if (h.startsWith('#analytics')) {
+    const parts = h.split('=');
+    const filterCh = parts[1] ? decodeURIComponent(parts[1]) : null;
+    await loadTestAnalyticsView(filterCh, false, restoreScroll);
+    return;
+  }
+  if (h === '#custom-test') {
+    await loadCustomTestBuilder([], false, restoreScroll);
+    return;
   }
   showHome(false, restoreScroll);
 }

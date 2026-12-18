@@ -819,6 +819,49 @@ Explanation: Direct sum is $\{a\} + \{b\} = \{a + b\}$.
       return;
     }
 
+    if (pathname === '/api/test-history' && req.method === 'GET') {
+      const histFile = path.join(NOTEBOOK_DIR, 'test-history.json');
+      try {
+        const raw = await fs.readFile(histFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        sendJson(res, 200, {
+          a: Array.isArray(parsed.a) ? parsed.a : [],
+          m: parsed.m && typeof parsed.m === 'object' ? parsed.m : {},
+          x: Array.isArray(parsed.x) ? parsed.x : [],
+          s: Array.isArray(parsed.s) ? parsed.s : [],
+          b: Array.isArray(parsed.b) ? parsed.b : [],
+        });
+      } catch {
+        sendJson(res, 200, { a: [], m: {}, x: [], s: [], b: [] });
+      }
+      return;
+    }
+
+    if (pathname === '/api/test-history' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const histFile = path.join(NOTEBOOK_DIR, 'test-history.json');
+      let existing = { a: [], m: {}, x: [], s: [], b: [] };
+      try {
+        const raw = await fs.readFile(histFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.a)) existing.a = parsed.a;
+        if (parsed.m && typeof parsed.m === 'object') existing.m = parsed.m;
+        if (Array.isArray(parsed.x)) existing.x = parsed.x;
+        if (Array.isArray(parsed.s)) existing.s = parsed.s;
+        if (Array.isArray(parsed.b)) existing.b = parsed.b;
+      } catch {}
+
+      if (Array.isArray(body.a)) existing.a = body.a.slice(0, 60);
+      if (body.m && typeof body.m === 'object') existing.m = body.m;
+      if (Array.isArray(body.x)) existing.x = [...new Set(body.x.map(String))].slice(0, 500);
+      if (Array.isArray(body.s)) existing.s = [...new Set(body.s.map(String))].slice(0, 2000);
+      if (Array.isArray(body.b)) existing.b = [...new Set(body.b.map(String))].slice(0, 1000);
+      if (body.clearAll) existing = { a: [], m: {}, x: [], s: [], b: [] };
+      await fs.writeFile(histFile, JSON.stringify(existing), 'utf-8');
+      sendJson(res, 200, { ok: true, ...existing });
+      return;
+    }
+
     if (pathname === '/api/pattern' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
       const relPath = body.topicPath || '';
