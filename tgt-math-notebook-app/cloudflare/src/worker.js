@@ -139,7 +139,7 @@ export default {
 
     if (pathname === '/api/index' && request.method === 'GET') {
       const indexData = await buildIndexFromD1(db);
-      return json(indexData, 200, { 'Cache-Control': 'private, max-age=30' });
+      return json(indexData, 200, { 'Cache-Control': 'no-store' });
     }
 
     if (pathname === '/api/file' && request.method === 'GET') {

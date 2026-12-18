@@ -547,6 +547,7 @@ function resolveElevateBlock(rawBlock) {
   document.body.classList.toggle('is-qbank', hasElevateQuestions || (state.currentPath || '').endsWith('99-question-bank.md'));
 
   if (hasElevateQuestions && !state.flashMode) {
+    try {
     const qStartMatch = md.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=Q(?:uestion)?\s*\d+\b)/im);
     const rawIntro = qStartMatch && qStartMatch.index > 0 ? md.slice(0, qStartMatch.index) : '';
     const titleMeta = rawIntro.match(/^\s*Title\s*:\s*(.+)$/im)?.[1]?.trim() || '';
@@ -892,6 +893,9 @@ function resolveElevateBlock(rawBlock) {
         });
       }
       return;
+    }
+    } catch (qpErr) {
+      console.error('Question paper parse fallback:', qpErr);
     }
   }
 
@@ -1250,6 +1254,8 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
       h.textContent.toLowerCase().includes(cleanTarget)
     );
     if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    el.contentArea.scrollTop = 0;
   }
   updateMobileNavState();
 }
@@ -2310,12 +2316,18 @@ async function routeFromHash() {
       await loadFile(rel, null, null, false);
       return;
     }
+    } catch (qpErr) {
+      console.error('Question paper parse fallback:', qpErr);
+    }
   }
   if (h.startsWith('#folder=')) {
     const folder = decodeURIComponent(h.slice(8));
     if (folder) {
       loadChapterFolder(folder, false);
       return;
+    }
+    } catch (qpErr) {
+      console.error('Question paper parse fallback:', qpErr);
     }
   }
   showHome(false);
