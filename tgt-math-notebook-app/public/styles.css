@@ -748,7 +748,76 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   border-color: var(--accent);
 }
 
+/* Chapter Folder View */
+.folder-header-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.folder-header-card h1 { margin: 0; font-size: 1.45rem; border: none; padding: 0; color: var(--text); }
+.folder-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.folder-list { display: flex; flex-direction: column; gap: 8px; }
+.folder-item {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.folder-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+.folder-item-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.folder-item-icon { font-size: 1.25rem; flex-shrink: 0; }
+.folder-item-info { min-width: 0; }
+.folder-item-title { font-size: 0.96rem; font-weight: 600; color: var(--text); }
+.folder-item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.folder-item-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+.folder-item-arrow { color: var(--accent); font-weight: 700; margin-left: 4px; }
+
+/* Elevate Question Bank Cards */
+.qb-grid { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.qb-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.qb-num {
+  font-size: 0.76rem; font-weight: 700; color: var(--accent-contrast);
+  background: var(--accent); padding: 2px 9px; border-radius: 999px;
+}
+.qb-meta { font-size: 0.76rem; color: var(--muted); font-weight: 500; }
+.qb-text { font-size: 0.96rem; line-height: 1.55; color: var(--text); }
+.qb-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qb-opt {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+  padding: 7px 10px; font-size: 0.9rem; display: flex; align-items: baseline; gap: 8px;
+}
+.qb-opt-key { font-weight: 700; color: var(--accent); flex-shrink: 0; }
+.qb-answer { margin: 2px 0 0; }
+.qb-hint, .qb-exp { margin: 6px 0 0; font-size: 0.88rem; color: var(--text); }
+
 @media (max-width: 640px) {
+  .qb-options { grid-template-columns: 1fr; }
+  .folder-item { flex-direction: column; align-items: flex-start; }
   .home-hero { padding: 16px; }
   .home-hero h1 { font-size: 1.35rem; }
   .chapter-cards-grid { grid-template-columns: 1fr; }
@@ -801,6 +870,26 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   .markdown-body th, .markdown-body td { padding: 4px 6px !important; word-break: break-word; }
   .markdown-body tr { break-inside: avoid; }
   .trick-card { padding: 8px 10px !important; margin: 8px 0 !important; break-inside: avoid; box-shadow: none !important; }
+  body.is-qbank .qb-grid {
+    display: block !important;
+    column-count: 2 !important;
+    column-gap: 14pt !important;
+    column-rule: 0.5pt solid #cbd5e1;
+  }
+  body.is-qbank .qb-card {
+    display: inline-block !important;
+    width: 100% !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin: 0 0 9pt !important;
+    padding: 7pt 9pt !important;
+    border-radius: 6pt !important;
+    font-size: 8.3pt !important;
+  }
+  body.is-qbank .qb-text { font-size: 8.5pt !important; line-height: 1.38 !important; }
+  body.is-qbank .qb-options { grid-template-columns: 1fr 1fr !important; gap: 4pt !important; }
+  body.is-qbank .qb-opt { padding: 3pt 5pt !important; font-size: 8pt !important; }
+  body.is-qbank .qb-answer { padding: 4pt 6pt !important; font-size: 7.8pt !important; margin-top: 4pt !important; }
   .trick-row { padding: 6px 8px !important; margin-top: 5px !important; font-size: 8.5pt !important; }
   .diagram-frame { padding: 6px !important; margin: 8px auto !important; break-inside: avoid; background: #ffffff !important; border-color: #cbd5e1 !important; }
   .diagram-frame svg { max-width: 300px !important; max-height: 190px !important; }

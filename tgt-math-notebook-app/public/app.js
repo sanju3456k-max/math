@@ -170,6 +170,115 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
     mathBlocks.push(match);
     return `%%MATH_BLOCK_${idx}%%`;
   };
+
+  // Detect Elevate-style Question Bank blocks (Q1 / A) B) C) D) / Correct: / Explanation:)
+  const hasElevateQuestions = /(?:^|\n)\s*(?:Q(?:uestion)?\s*\d+|Correct(?:\s*Answer)?\s*:)/im.test(md) &&
+    /(?:^|\n)\s*A\)\s+/m.test(md) && /(?:^|\n)\s*B\)\s+/m.test(md);
+  document.body.classList.toggle('is-qbank', hasElevateQuestions || (state.currentPath || '').endsWith('99-question-bank.md'));
+
+  if (hasElevateQuestions && !state.flashMode) {
+    const qStartMatch = md.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=(?:Q(?:uestion)?\s*\d+\b|Topic:\s*))/im);
+    const introMd = qStartMatch && qStartMatch.index > 0 ? md.slice(0, qStartMatch.index) : '';
+    const bodyMd = qStartMatch ? md.slice(qStartMatch.index) : md;
+    const rawBlocks = bodyMd
+      .split(/\n\s*---+\s*\n|\n(?=(?:Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\n)))/i)
+      .map((b) => b.trim())
+      .filter((b) => b && /(?:^|\n)\s*A\)\s+/m.test(b));
+
+    if (rawBlocks.length > 0) {
+      const parseMdSpan = (txt) => {
+        let s = String(txt || '').replace(/\$\$[\s\S]+?\$\$/g, stashMath).replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stashMath);
+        let h = window.marked.parseInline(s);
+        return h.replace(/%%MATH_BLOCK_(\d+)%%/g, (_, i) => mathBlocks[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+      };
+      const introHtml = introMd
+        ? window.marked.parse(introMd.replace(/\$\$[\s\S]+?\$\$/g, stashMath).replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stashMath))
+            .replace(/%%MATH_BLOCK_(\d+)%%/g, (_, i) => mathBlocks[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+        : '';
+
+      const qCards = rawBlocks.map((block, idx) => {
+        const lines = block.split(/\r?\n/);
+        let qNum = `Q${idx + 1}`;
+        let topic = '';
+        let subtopic = '';
+        const qTextLines = [];
+        const options = [];
+        let correct = '';
+        let explanation = [];
+        let hint = '';
+        let mode = 'question';
+
+        for (const line of lines) {
+          const t = line.trim();
+          const qHdr = t.match(/^(?:Q(?:uestion)?\s*(\d+))\s*[:.\-]?\s*(.*)$/i);
+          if (qHdr && qTextLines.length === 0 && options.length === 0) {
+            qNum = `Q${qHdr[1]}`;
+            if (qHdr[2]) qTextLines.push(qHdr[2]);
+            continue;
+          }
+          if (/^Topic:\s*/i.test(t)) { topic = t.replace(/^Topic:\s*/i, '').trim(); continue; }
+          if (/^Subtopic:\s*/i.test(t)) { subtopic = t.replace(/^Subtopic:\s*/i, '').trim(); continue; }
+          if (/^Question:\s*/i.test(t)) { mode = 'question'; qTextLines.push(t.replace(/^Question:\s*/i, '').trim()); continue; }
+          const optMatch = t.match(/^([A-H])\)\s*(.+)$/);
+          if (optMatch) {
+            mode = 'options';
+            options.push({ key: optMatch[1], text: optMatch[2] });
+            continue;
+          }
+          const ansMatch = t.match(/^(?:Correct(?:\s*Answer)?|Answer|Ans)\s*:\s*(.+)$/i);
+          if (ansMatch) { correct = ansMatch[1].trim(); mode = 'meta'; continue; }
+          const expMatch = t.match(/^(?:Explanation|Solution|Sol|Exp)\s*:\s*(.*)$/i);
+          if (expMatch) { mode = 'exp'; if (expMatch[1]) explanation.push(expMatch[1]); continue; }
+          const hintMatch = t.match(/^Hint\s*:\s*(.*)$/i);
+          if (hintMatch) { hint = hintMatch[1].trim(); mode = 'meta'; continue; }
+
+          if (mode === 'exp') explanation.push(line);
+          else if (mode === 'question' && t) qTextLines.push(t);
+        }
+
+        const metaBadge = [topic, subtopic].filter(Boolean).join(' · ');
+        const optsHtml = options.map((o) => `
+          <div class="qb-opt">
+            <span class="qb-opt-key">${escapeHtml(o.key)}</span>
+            <span class="qb-opt-val">${parseMdSpan(o.text)}</span>
+          </div>
+        `).join('');
+
+        const ansBlock = (correct || explanation.length || hint) ? `
+          <details class="qb-answer">
+            <summary><strong>Answer: ${escapeHtml(correct || 'See Solution')}</strong></summary>
+            ${hint ? `<p class="qb-hint"><strong>Hint:</strong> ${parseMdSpan(hint)}</p>` : ''}
+            ${explanation.length ? `<p class="qb-exp"><strong>Explanation:</strong> ${parseMdSpan(explanation.join(' '))}</p>` : ''}
+          </details>
+        ` : '';
+
+        return `
+          <div class="qb-card">
+            <div class="qb-card-head">
+              <span class="qb-num">${escapeHtml(qNum)}</span>
+              ${metaBadge ? `<span class="qb-meta">${escapeHtml(metaBadge)}</span>` : ''}
+            </div>
+            <div class="qb-text">${parseMdSpan(qTextLines.join(' '))}</div>
+            <div class="qb-options">${optsHtml}</div>
+            ${ansBlock}
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = introHtml + `<div class="qb-grid">${qCards}</div>`;
+      if (window.renderMathInElement) {
+        window.renderMathInElement(container, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+      return;
+    }
+  }
+
   md = md.replace(/\$\$[\s\S]+?\$\$/g, stashMath);
   md = md.replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stashMath);
 
@@ -1090,7 +1199,7 @@ function renderHome() {
 
           return `
             <div class="chapter-card">
-              <button class="chapter-card-main" data-open-file="${escapeHtml(primaryTopic ? primaryTopic.relPath : '')}" data-chapter="${escapeHtml(ch.folder)}">
+              <button class="chapter-card-main" data-open-folder="${escapeHtml(ch.folder)}">
                 <div class="chapter-card-top">
                   <span class="chapter-badge">Ch ${escapeHtml(ch.id)}</span>
                   <span class="chapter-count">${topicCount} ${topicCount === 1 ? 'file' : 'files'}</span>
@@ -1177,6 +1286,10 @@ function renderHome() {
     };
   });
 
+  el.homeView.querySelectorAll('[data-open-folder]').forEach((btn) => {
+    btn.onclick = () => loadChapterFolder(btn.dataset.openFolder);
+  });
+
   el.homeView.querySelectorAll('[data-open-index]').forEach((btn) => {
     btn.onclick = () => loadChapterIndex(btn.dataset.openIndex);
   });
@@ -1204,6 +1317,98 @@ function renderHome() {
       showToast(`Filtered by ${tag}`);
     };
   });
+}
+
+function loadChapterFolder(chapterFolder, pushHash = true) {
+  const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
+  if (!ch) return;
+
+  state.view = 'reader';
+  state.currentPath = `__folder__/${chapterFolder}`;
+  state.currentChapter = chapterFolder;
+  state.currentContent = '';
+
+  if (pushHash) {
+    const targetHash = `#folder=${encodeURIComponent(chapterFolder)}`;
+    if (window.location.hash !== targetHash) window.location.hash = targetHash;
+  }
+
+  el.breadcrumb.textContent = `Ch ${ch.id} — ${ch.title}`;
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = false;
+  document.body.classList.remove('is-editing', 'is-qbank');
+  el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+
+  const itemsHtml = ch.topics.map((t) => {
+    const icon = t.isFlashTable ? '⚡' : t.isQuestionBank ? '📝' : /compact/i.test(t.file) ? '📦' : '📄';
+    const subCount = (t.headings || []).length;
+    const tagsHtml = (t.tags || []).slice(0, 4).map((tag) => `<span class="badge-tag">${escapeHtml(tag)}</span>`).join('');
+    return `
+      <button class="folder-item" data-rel="${escapeHtml(t.relPath)}">
+        <div class="folder-item-left">
+          <span class="folder-item-icon">${icon}</span>
+          <div class="folder-item-info">
+            <div class="folder-item-title">${escapeHtml(t.title)}</div>
+            <div class="folder-item-meta">${escapeHtml(t.file)} · ${subCount} sections</div>
+          </div>
+        </div>
+        <div class="folder-item-right">
+          ${tagsHtml}
+          <span class="folder-item-arrow">→</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  el.readerView.innerHTML = `
+    <div class="folder-header-card">
+      <div>
+        <div class="home-kicker">Chapter ${escapeHtml(ch.id)} Folder</div>
+        <h1>📁 ${escapeHtml(ch.title)}</h1>
+      </div>
+      <div class="folder-header-actions">
+        <button class="btn btn-ghost" id="folderHomeBtn">← Home</button>
+        <button class="btn btn-ghost" id="folderIndexBtn">Index</button>
+        <button class="btn btn-ghost" id="folderTricksBtn">All Tricks</button>
+        <button class="btn btn-primary" id="folderNewTopicBtn">+ New Topic</button>
+      </div>
+    </div>
+    <div class="folder-list">${itemsHtml || '<p>No files in this chapter yet.</p>'}</div>
+  `;
+
+  el.readerView.querySelectorAll('.folder-item[data-rel]').forEach((btn) => {
+    btn.onclick = () => loadFile(btn.dataset.rel, ch.folder);
+  });
+  const fHome = document.getElementById('folderHomeBtn');
+  if (fHome) fHome.onclick = () => showHome(true);
+  const fIdx = document.getElementById('folderIndexBtn');
+  if (fIdx) fIdx.onclick = () => loadChapterIndex(ch.folder);
+  const fTricks = document.getElementById('folderTricksBtn');
+  if (fTricks) fTricks.onclick = () => loadChapterTricks(ch.folder);
+  const fNew = document.getElementById('folderNewTopicBtn');
+  if (fNew) fNew.onclick = async () => {
+    const title = prompt(`New topic title in ${ch.title}:`);
+    if (!title || !title.trim()) return;
+    const res = await fetch('/api/topic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chapter: ch.folder, title: title.trim() }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      state.index = data.index;
+      renderSidebar();
+      await loadFile(data.relPath, ch.folder);
+    }
+  };
+
+  state.expandedChapters.add(ch.folder);
+  renderSidebar();
+  updateMobileNavState();
+  el.contentArea.scrollTop = 0;
 }
 
 function showHome(pushHash = true) {
@@ -1254,6 +1459,13 @@ async function routeFromHash() {
     const rel = decodeURIComponent(h.slice(6));
     if (rel) {
       await loadFile(rel, null, null, false);
+      return;
+    }
+  }
+  if (h.startsWith('#folder=')) {
+    const folder = decodeURIComponent(h.slice(8));
+    if (folder) {
+      loadChapterFolder(folder, false);
       return;
     }
   }
