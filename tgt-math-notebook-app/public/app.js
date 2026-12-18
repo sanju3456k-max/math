@@ -381,6 +381,11 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
   if (hasElevateQuestions && !state.flashMode) {
     const qStartMatch = md.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=Q(?:uestion)?\s*\d+\b)/im);
     const rawIntro = qStartMatch && qStartMatch.index > 0 ? md.slice(0, qStartMatch.index) : '';
+    const titleMeta = rawIntro.match(/^\s*Title\s*:\s*(.+)$/im)?.[1]?.trim() || '';
+    const timeMeta = rawIntro.match(/^\s*Time\s*:\s*(.+)$/im)?.[1]?.trim() || '';
+    const h1Meta = rawIntro.match(/^\s*#\s+(.+)$/m)?.[1]?.trim() || '';
+    const paperTitle = titleMeta || h1Meta || 'Question Paper';
+    const paperTime = timeMeta ? (/^\d+$/.test(timeMeta) ? `${timeMeta} mins` : timeMeta) : '';
     const introMd = rawIntro
       .split(/\r?\n/)
       .filter((ln) => !/^\s*(?:Title|Topic|Subtopic|Time)\s*:/i.test(ln))
@@ -531,6 +536,13 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
 
       container.innerHTML = `
         <div class="qp-paper">
+          <div class="qp-print-header" id="qpPrintHeader">
+            <div class="qp-print-title">${escapeHtml(paperTitle)}</div>
+            <div class="qp-print-meta">
+              ${paperTime ? `<span><strong>Time:</strong> ${escapeHtml(paperTime)}</span>` : ''}
+              <span><strong>Questions:</strong> <span id="qpPrintCount">${parsedCards.length}</span></span>
+            </div>
+          </div>
           ${introHtml ? `<div class="qp-intro">${introHtml}</div>` : ''}
           ${controlsHtml}
           <div class="qp-list">${parsedCards.map((c) => c.html).join('')}</div>
@@ -545,6 +557,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
       const sSel = container.querySelector('#qpSubtopicFilter');
       const clearBtn = container.querySelector('#qpClearFilterBtn');
       const countBadge = container.querySelector('#qpCountBadge');
+      const printCountEl = container.querySelector('#qpPrintCount');
       const printModeSel = container.querySelector('#qpPrintMode');
       const printKeyEl = container.querySelector('#qpPrintKey');
       const qpPrintBtn = container.querySelector('#qpPrintBtn');
@@ -583,6 +596,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           item.classList.toggle('hidden', !ok);
           if (ok) shown++;
         });
+        if (printCountEl) printCountEl.textContent = String(shown);
         if (countBadge) countBadge.textContent = `${shown} Question${shown === 1 ? '' : 's'}`;
         if (filterLabel) {
           const activeCount = (tv ? 1 : 0) + (sv ? 1 : 0);

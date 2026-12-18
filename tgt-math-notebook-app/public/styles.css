@@ -981,6 +981,7 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 .qp-sol summary { color: var(--muted) !important; font-size: 0.82rem; font-weight: 600; }
 .qp-sol-body { margin-top: 6px; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; border-left: 3px solid var(--green); }
 .qp-sol-body p { margin: 4px 0; }
+.qp-print-header,
 .qp-print-key { display: none; }
 
 @media (max-width: 640px) {
@@ -1031,7 +1032,16 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
     font-size: 9.5pt !important;
     line-height: 1.45 !important;
   }
-  .sidebar, .topbar, .mobile-bottom-nav, .more-menu, .flash-banner, .modal, .toast, .backdrop { display: none !important; }
+  .sidebar, .topbar, .mobile-bottom-nav, .more-menu, .flash-banner, .modal, .toast, .backdrop, .editor-toolbar, #editorTextarea { display: none !important; }
+  .editor-view, .editor-split, .editor-preview {
+    display: block !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
   .content-area { padding: 0 !important; margin: 0 !important; }
   .markdown-body { max-width: 100% !important; width: 100% !important; font-size: 9.5pt !important; line-height: 1.45 !important; margin: 0 !important; }
   .markdown-body h1 { font-size: 14pt !important; margin: 0 0 8px !important; padding-bottom: 4px !important; color: #0369a1 !important; }
@@ -1043,11 +1053,32 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   .markdown-body th, .markdown-body td { padding: 4px 6px !important; border: 0.5pt solid #cbd5e1 !important; word-break: break-word; }
   .markdown-body tr { break-inside: avoid; }
   .trick-card { padding: 8px 10px !important; margin: 8px 0 !important; break-inside: avoid; box-shadow: none !important; }
-  body.is-qbank .qp-paper > :not(.qp-list):not(.qp-print-key),
+  body.is-qbank .qp-paper > :not(.qp-print-header):not(.qp-list):not(.qp-print-key),
   body.is-qbank .markdown-body > :not(.qp-paper),
   body.is-qbank .qp-controls,
   body.is-qbank .qp-sol,
   body.is-qbank .markdown-body blockquote { display: none !important; }
+  body.is-qbank .qp-print-header {
+    display: flex !important;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12pt;
+    border-bottom: 1pt solid #0f172a;
+    padding-bottom: 5pt;
+    margin-bottom: 8pt;
+  }
+  body.is-qbank .qp-print-title {
+    font-size: 11.5pt !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+  body.is-qbank .qp-print-meta {
+    display: flex !important;
+    gap: 12pt;
+    font-size: 8.8pt !important;
+    color: #334155 !important;
+    white-space: nowrap;
+  }
   body.is-qbank .qp-list {
     display: block !important;
     column-count: 2 !important;
