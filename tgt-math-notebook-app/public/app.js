@@ -7,6 +7,7 @@ const CHAPTER_CLUSTERS = [
 
 const state = {
   index: null,
+  view: 'home',
   currentPath: null,
   currentChapter: null,
   currentContent: '',
@@ -21,11 +22,14 @@ const el = {
   backdrop: document.getElementById('backdrop'),
   openSidebarBtn: document.getElementById('openSidebarBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+  homeBtn: document.getElementById('homeBtn'),
+  brandHomeBtn: document.getElementById('brandHomeBtn'),
   searchInput: document.getElementById('searchInput'),
   tagFilters: document.getElementById('tagFilters'),
   chapterList: document.getElementById('chapterList'),
   breadcrumb: document.getElementById('breadcrumb'),
   contentArea: document.getElementById('contentArea'),
+  homeView: document.getElementById('homeView'),
   readerView: document.getElementById('readerView'),
   editorView: document.getElementById('editorView'),
   editorSplit: document.getElementById('editorSplit'),
@@ -387,7 +391,7 @@ function renderSidebar() {
   }
 }
 
-async function loadFile(relPath, chapterFolder = null, scrollHeading = null) {
+async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true) {
   const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`);
   const data = await res.json();
   if (data.error) {
@@ -395,9 +399,27 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null) {
     return;
   }
 
+  state.view = 'reader';
   state.currentPath = relPath;
   state.currentChapter = chapterFolder || (relPath.includes('/') ? relPath.split('/')[0] : null);
   state.currentContent = data.content;
+
+  const titleMatch = data.content.match(/^#\s+(.+)$/m);
+  const docTitle = titleMatch ? titleMatch[1].trim() : relPath;
+  try {
+    localStorage.setItem('tgt-last-read', JSON.stringify({
+      path: relPath,
+      chapter: state.currentChapter,
+      title: docTitle,
+    }));
+  } catch {}
+
+  if (pushHash) {
+    const targetHash = `#file=${encodeURIComponent(relPath)}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }
 
   el.breadcrumb.textContent = relPath;
   el.editBtn.disabled = false;
@@ -405,6 +427,7 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null) {
 
   document.body.classList.remove('is-editing');
   el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
@@ -425,6 +448,7 @@ function loadChapterIndex(chapterFolder) {
   const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
   if (!ch) return;
 
+  state.view = 'reader';
   state.currentPath = `__index__/${chapterFolder}`;
   state.currentChapter = chapterFolder;
   state.currentContent = '';
@@ -434,6 +458,7 @@ function loadChapterIndex(chapterFolder) {
   el.exportBtn.disabled = false;
   document.body.classList.remove('is-editing');
   el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
@@ -508,6 +533,7 @@ async function loadChapterTricks(chapterFolder) {
     return;
   }
 
+  state.view = 'reader';
   state.currentPath = `__tricks__/${chapterFolder}`;
   state.currentChapter = chapterFolder;
   state.currentContent = data.content;
@@ -516,6 +542,7 @@ async function loadChapterTricks(chapterFolder) {
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
 
+  if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
@@ -650,6 +677,7 @@ function openEditor() {
   renderMarkdownInto(el.editorPreview, state.currentContent, state.currentChapter);
   document.body.classList.add('is-editing');
   el.contentArea.classList.add('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
   el.readerView.classList.add('hidden');
   el.editorView.classList.remove('hidden');
 }
@@ -750,13 +778,249 @@ el.patternForm.onsubmit = async (e) => {
   }
 };
 
+function getLastRead() {
+  try {
+    const raw = localStorage.getItem('tgt-last-read');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.path) return parsed;
+    }
+  } catch {}
+  return {
+    path: '01-sets-and-relations/01-sets-and-venn-diagrams.md',
+    chapter: '01-sets-and-relations',
+    title: '01 — Sets, Operations & Venn Diagrams',
+  };
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderHome() {
+  if (!el.homeView || !state.index) return;
+  const chapters = state.index.chapters || [];
+  const totalTopics = chapters.reduce((sum, c) => sum + c.topics.length, 0);
+  const totalQbanks = chapters.filter((c) => c.topics.some((t) => t.isQuestionBank)).length;
+  const lastRead = getLastRead();
+
+  const chapterMap = new Map(chapters.map((c) => [c.id, c]));
+  const assignedIds = new Set();
+
+  const clusterSections = CHAPTER_CLUSTERS.map((cluster) => {
+    const items = cluster.ids
+      .map((id) => {
+        assignedIds.add(id);
+        return chapterMap.get(id);
+      })
+      .filter(Boolean);
+    return { label: cluster.label, items };
+  });
+
+  const extraItems = chapters.filter((c) => !assignedIds.has(c.id));
+  if (extraItems.length > 0) {
+    clusterSections.push({ label: 'Additional Chapters', items: extraItems });
+  }
+
+  const clustersHtml = clusterSections
+    .filter((sec) => sec.items.length > 0)
+    .map((sec) => {
+      const cards = sec.items
+        .map((ch) => {
+          const primaryTopic =
+            ch.topics.find((t) => !t.isFlashTable && !t.isQuestionBank && !/compact/i.test(t.file)) ||
+            ch.topics[0];
+          const qbankTopic = ch.topics.find((t) => t.isQuestionBank);
+          const compactTopic = ch.topics.find((t) => /compact/i.test(t.file));
+          const topicCount = ch.topics.length;
+
+          return `
+            <div class="chapter-card">
+              <button class="chapter-card-main" data-open-file="${escapeHtml(primaryTopic ? primaryTopic.relPath : '')}" data-chapter="${escapeHtml(ch.folder)}">
+                <div class="chapter-card-top">
+                  <span class="chapter-badge">Ch ${escapeHtml(ch.id)}</span>
+                  <span class="chapter-count">${topicCount} ${topicCount === 1 ? 'file' : 'files'}</span>
+                </div>
+                <div class="chapter-card-title">${escapeHtml(ch.title)}</div>
+              </button>
+              <div class="chapter-card-pills">
+                <button class="card-pill" data-open-index="${escapeHtml(ch.folder)}">Index</button>
+                <button class="card-pill" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
+                ${compactTopic ? `<button class="card-pill" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
+                ${qbankTopic ? `<button class="card-pill" data-open-file="${escapeHtml(qbankTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <section class="cluster-section">
+          <div class="cluster-header">
+            <h2>${escapeHtml(sec.label)}</h2>
+            <span class="cluster-count">${sec.items.length} chapters</span>
+          </div>
+          <div class="chapter-cards-grid">${cards}</div>
+        </section>
+      `;
+    })
+    .join('');
+
+  el.homeView.innerHTML = `
+    <div class="home-hero">
+      <div class="home-hero-text">
+        <div class="home-kicker">Master Cadre Mathematics</div>
+        <h1>TGT Math Notebook</h1>
+        <p>Systematic revision workspace with Quick-Recall tables, zero-rewrite notes, diagrams, tricks &amp; question banks.</p>
+      </div>
+      <div class="home-stats">
+        <div class="stat-pill"><strong>${chapters.length}</strong><span>Chapters</span></div>
+        <div class="stat-pill"><strong>${totalTopics}</strong><span>Study Files</span></div>
+        <div class="stat-pill"><strong>${totalQbanks}</strong><span>Q-Banks</span></div>
+      </div>
+    </div>
+
+    <div class="home-quick-grid">
+      <button class="quick-card quick-card-primary" data-open-file="${escapeHtml(lastRead.path)}" data-chapter="${escapeHtml(lastRead.chapter || '')}">
+        <span class="quick-card-label">Continue Studying</span>
+        <strong class="quick-card-title">${escapeHtml(lastRead.title)}</strong>
+        <span class="quick-card-sub">Resume where you left off →</span>
+      </button>
+      <button class="quick-card" data-open-file="syllabus-index.md" data-chapter="">
+        <span class="quick-card-label">Master Map</span>
+        <strong class="quick-card-title">Syllabus Index</strong>
+        <span class="quick-card-sub">All 28 chapters overview</span>
+      </button>
+      <button class="quick-card" data-open-file="revision-queue.md" data-chapter="">
+        <span class="quick-card-label">Spaced Repetition</span>
+        <strong class="quick-card-title">Revision Queue</strong>
+        <span class="quick-card-sub">Daily &amp; weekly targets</span>
+      </button>
+      <button class="quick-card" id="homeNewChapterBtn">
+        <span class="quick-card-label">Expand Notebook</span>
+        <strong class="quick-card-title">+ New Chapter</strong>
+        <span class="quick-card-sub">Create structured folder</span>
+      </button>
+    </div>
+
+    <div class="home-tags-row">
+      <span class="home-tags-label">Filter by tag:</span>
+      <button class="tag-pill" data-home-tag="#10sec">#10sec</button>
+      <button class="tag-pill" data-home-tag="#trap">#trap</button>
+      <button class="tag-pill" data-home-tag="#high-yield">#high-yield</button>
+      <button class="tag-pill" data-home-tag="#revise">#revise</button>
+    </div>
+
+    ${clustersHtml}
+  `;
+
+  el.homeView.querySelectorAll('[data-open-file]').forEach((btn) => {
+    btn.onclick = () => {
+      const path = btn.dataset.openFile;
+      const ch = btn.dataset.chapter || null;
+      if (path) loadFile(path, ch);
+      else if (ch) loadChapterIndex(ch);
+    };
+  });
+
+  el.homeView.querySelectorAll('[data-open-index]').forEach((btn) => {
+    btn.onclick = () => loadChapterIndex(btn.dataset.openIndex);
+  });
+
+  el.homeView.querySelectorAll('[data-open-tricks]').forEach((btn) => {
+    btn.onclick = () => loadChapterTricks(btn.dataset.openTricks);
+  });
+
+  const homeNewBtn = document.getElementById('homeNewChapterBtn');
+  if (homeNewBtn) homeNewBtn.onclick = () => el.newChapterBtn.click();
+
+  el.homeView.querySelectorAll('[data-home-tag]').forEach((btn) => {
+    btn.onclick = () => {
+      const tag = btn.dataset.homeTag;
+      state.activeTag = tag;
+      el.tagFilters.querySelectorAll('.tag-pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.tag === tag);
+      });
+      renderSidebar();
+      if (window.innerWidth <= 767) toggleSidebar(true);
+      else {
+        const shell = document.querySelector('.app-shell');
+        shell.classList.remove('sidebar-collapsed');
+      }
+      showToast(`Filtered by ${tag}`);
+    };
+  });
+}
+
+function showHome(pushHash = true) {
+  state.view = 'home';
+  state.currentPath = null;
+  state.currentChapter = null;
+  state.currentContent = '';
+
+  el.breadcrumb.textContent = 'Home';
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = true;
+
+  document.body.classList.remove('is-editing');
+  el.contentArea.classList.remove('editing-mode');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.add('hidden');
+  if (el.homeView) el.homeView.classList.remove('hidden');
+
+  if (pushHash && window.location.hash !== '#home') {
+    window.location.hash = '#home';
+  }
+
+  renderHome();
+  renderSidebar();
+  updateMobileNavState();
+  el.contentArea.scrollTop = 0;
+}
+
+if (el.homeBtn) {
+  el.homeBtn.onclick = () => showHome(true);
+}
+if (el.brandHomeBtn) {
+  el.brandHomeBtn.onclick = () => {
+    showHome(true);
+    if (window.innerWidth <= 767) toggleSidebar(false);
+  };
+  el.brandHomeBtn.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      showHome(true);
+    }
+  };
+}
+
+async function routeFromHash() {
+  const h = window.location.hash || '';
+  if (h.startsWith('#file=')) {
+    const rel = decodeURIComponent(h.slice(6));
+    if (rel) {
+      await loadFile(rel, null, null, false);
+      return;
+    }
+  }
+  showHome(false);
+}
+
+window.addEventListener('hashchange', () => {
+  routeFromHash();
+});
+
 async function init() {
   applyTheme(localStorage.getItem('tgt-theme') || 'light');
   const res = await fetch('/api/index');
   state.index = await res.json();
   renderSidebar();
   populateModalSelectors();
-  await loadFile('01-sets-and-relations/01-sets-and-venn-diagrams.md', '01-sets-and-relations');
+  await routeFromHash();
 }
 
 init();

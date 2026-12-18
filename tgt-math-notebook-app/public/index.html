@@ -20,7 +20,7 @@
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
-        <div class="brand">
+        <div class="brand" id="brandHomeBtn" role="button" tabindex="0" title="Go to Welcome Homepage">
           <span class="brand-dot"></span>
           <span>TGT Math Notebook</span>
         </div>
@@ -54,7 +54,10 @@
           <button id="openSidebarBtn" class="icon-btn" title="Toggle navigation drawer" aria-label="Toggle menu">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
-          <div id="breadcrumb" class="breadcrumb">Select a chapter</div>
+          <button id="homeBtn" class="icon-btn" title="Welcome Homepage" aria-label="Home">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+          </button>
+          <div id="breadcrumb" class="breadcrumb">Home</div>
         </div>
 
         <div class="topbar-actions">
@@ -92,6 +95,7 @@
       </header>
 
       <section id="contentArea" class="content-area">
+        <section id="homeView" class="home-view hidden"></section>
         <article id="readerView" class="markdown-body"></article>
 
         <div id="editorView" class="editor-view hidden">
