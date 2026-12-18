@@ -441,63 +441,166 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
         if (subtopic) subtopicSet.add(subtopic);
 
         const optsHtml = options.map((o) => `
-          <div class="qb-opt">
-            <span class="qb-opt-key">${escapeHtml(o.key)}</span>
-            <span class="qb-opt-val">${parseMdSpan(o.text)}</span>
-          </div>
+          <span class="qp-opt"><strong>(${escapeHtml(o.key)})</strong> ${parseMdSpan(o.text)}</span>
         `).join('');
 
         const ansBlock = (correct || explanation.length || hint) ? `
-          <details class="qb-answer">
-            <summary><strong>Answer: ${escapeHtml(correct || 'See Solution')}</strong></summary>
-            ${hint ? `<p class="qb-hint"><strong>Hint:</strong> ${parseMdSpan(hint)}</p>` : ''}
-            ${explanation.length ? `<p class="qb-exp"><strong>Explanation:</strong> ${parseMdSpan(explanation.join(' '))}</p>` : ''}
+          <details class="qp-sol">
+            <summary>Show Answer &amp; Explanation</summary>
+            <div class="qp-sol-body">
+              ${correct ? `<p><strong>Correct Option:</strong> ${escapeHtml(correct)}</p>` : ''}
+              ${hint ? `<p><strong>Hint:</strong> ${parseMdSpan(hint)}</p>` : ''}
+              ${explanation.length ? `<p><strong>Explanation:</strong> ${parseMdSpan(explanation.join(' '))}</p>` : ''}
+            </div>
           </details>
         ` : '';
 
-        return `
-          <div class="qb-card" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}">
-            <div class="qb-card-head">
-              <span class="qb-num">${escapeHtml(qNum)}</span>
+        return {
+          qNum,
+          topic,
+          subtopic,
+          correct,
+          explanationHtml: explanation.length ? parseMdSpan(explanation.join(' ')) : '',
+          html: `
+            <div class="qp-item" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}">
+              <div class="qp-stem">
+                <span class="qp-num">${escapeHtml(qNum)}.</span>
+                <div class="qp-stmt">${parseMdSpan(qTextLines.join(' '))}</div>
+              </div>
+              <div class="qp-options">${optsHtml}</div>
+              ${ansBlock}
             </div>
-            <div class="qb-text">${parseMdSpan(qTextLines.join(' '))}</div>
-            <div class="qb-options">${optsHtml}</div>
-            ${ansBlock}
-          </div>
-        `;
+          `,
+        };
       });
 
-      const filterBarHtml = (topicSet.size > 0 || subtopicSet.size > 0) ? `
-        <div class="qb-filter-bar">
-          ${topicSet.size > 0 ? `
-            <select class="qb-filter-select" id="qbTopicFilter" aria-label="Filter by Topic">
-              <option value="">All Topics (${parsedCards.length})</option>
-              ${[...topicSet].map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+      const hasFilters = topicSet.size > 0 || subtopicSet.size > 0;
+      const controlsHtml = `
+        <div class="qp-controls">
+          <div class="qp-controls-left">
+            <span class="qp-count-badge" id="qpCountBadge">${parsedCards.length} Questions</span>
+            ${hasFilters ? `
+              <div class="qp-filter-wrap">
+                <button type="button" class="btn btn-ghost qp-filter-btn" id="qpFilterBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                  <span id="qpFilterLabel">Filter</span>
+                </button>
+                <div class="qp-filter-panel hidden" id="qpFilterPanel">
+                  ${topicSet.size > 0 ? `
+                    <div class="qp-filter-group">
+                      <div class="qp-filter-title">Topic</div>
+                      <select class="qp-filter-select" id="qpTopicFilter" aria-label="Filter by Topic">
+                        <option value="">All Topics</option>
+                        ${[...topicSet].map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
+                  ${subtopicSet.size > 0 ? `
+                    <div class="qp-filter-group">
+                      <div class="qp-filter-title">Subtopic</div>
+                      <select class="qp-filter-select" id="qpSubtopicFilter" aria-label="Filter by Subtopic">
+                        <option value="">All Subtopics</option>
+                        ${[...subtopicSet].map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
+                  <button type="button" class="mini-pill" id="qpClearFilterBtn">Reset</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          <div class="qp-controls-right">
+            <select class="qp-filter-select" id="qpPrintMode" aria-label="Print Answer Key Mode" title="Print Answer Key Option">
+              <option value="none">Print: Question Paper Only</option>
+              <option value="key">Print: + Answer Key Table</option>
+              <option value="key-exp">Print: + Answer Key &amp; Explanations</option>
             </select>
-          ` : ''}
-          ${subtopicSet.size > 0 ? `
-            <select class="qb-filter-select" id="qbSubtopicFilter" aria-label="Filter by Subtopic">
-              <option value="">All Subtopics</option>
-              ${[...subtopicSet].map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
-            </select>
-          ` : ''}
+            <button type="button" class="btn btn-primary" id="qpPrintBtn">Print Paper</button>
+          </div>
         </div>
-      ` : '';
+      `;
 
-      container.innerHTML = introHtml + filterBarHtml + `<div class="qb-grid">${parsedCards.join('')}</div>`;
-      const tSel = container.querySelector('#qbTopicFilter');
-      const sSel = container.querySelector('#qbSubtopicFilter');
-      const applyQbFilter = () => {
+      container.innerHTML = `
+        <div class="qp-paper">
+          ${introHtml}
+          ${controlsHtml}
+          <div class="qp-list">${parsedCards.map((c) => c.html).join('')}</div>
+          <div class="qp-print-key hidden" id="qpPrintKey"></div>
+        </div>
+      `;
+
+      const filterBtn = container.querySelector('#qpFilterBtn');
+      const filterPanel = container.querySelector('#qpFilterPanel');
+      const filterLabel = container.querySelector('#qpFilterLabel');
+      const tSel = container.querySelector('#qpTopicFilter');
+      const sSel = container.querySelector('#qpSubtopicFilter');
+      const clearBtn = container.querySelector('#qpClearFilterBtn');
+      const countBadge = container.querySelector('#qpCountBadge');
+      const printModeSel = container.querySelector('#qpPrintMode');
+      const printKeyEl = container.querySelector('#qpPrintKey');
+      const qpPrintBtn = container.querySelector('#qpPrintBtn');
+
+      const updatePrintKey = () => {
+        if (!printKeyEl || !printModeSel) return;
+        const modeVal = printModeSel.value;
+        if (modeVal === 'none') {
+          printKeyEl.classList.add('hidden');
+          printKeyEl.innerHTML = '';
+          return;
+        }
         const tv = tSel ? tSel.value : '';
         const sv = sSel ? sSel.value : '';
-        container.querySelectorAll('.qb-card').forEach((card) => {
-          const matchT = !tv || card.dataset.topic === tv;
-          const matchS = !sv || card.dataset.subtopic === sv;
-          card.classList.toggle('hidden', !(matchT && matchS));
-        });
+        const visible = parsedCards.filter((c) => (!tv || c.topic === tv) && (!sv || c.subtopic === sv));
+        const keyCells = visible.map((c) => `<div class="qp-key-cell"><strong>${escapeHtml(c.qNum)}:</strong> ${escapeHtml(c.correct || '—')}</div>`).join('');
+        const expItems = modeVal === 'key-exp'
+          ? `<div class="qp-key-exps"><h3>Explanations</h3>${visible.map((c) => `<div class="qp-key-exp-item"><strong>${escapeHtml(c.qNum)} (${escapeHtml(c.correct || '—')}):</strong> ${c.explanationHtml || '—'}</div>`).join('')}</div>`
+          : '';
+        printKeyEl.innerHTML = `
+          <h2>Answer Key</h2>
+          <div class="qp-key-grid">${keyCells}</div>
+          ${expItems}
+        `;
+        printKeyEl.classList.remove('hidden');
       };
-      if (tSel) tSel.onchange = applyQbFilter;
-      if (sSel) sSel.onchange = applyQbFilter;
+
+      const applyQpFilter = () => {
+        const tv = tSel ? tSel.value : '';
+        const sv = sSel ? sSel.value : '';
+        let shown = 0;
+        container.querySelectorAll('.qp-item').forEach((item) => {
+          const matchT = !tv || item.dataset.topic === tv;
+          const matchS = !sv || item.dataset.subtopic === sv;
+          const ok = matchT && matchS;
+          item.classList.toggle('hidden', !ok);
+          if (ok) shown++;
+        });
+        if (countBadge) countBadge.textContent = `${shown} Question${shown === 1 ? '' : 's'}`;
+        if (filterLabel) {
+          const activeCount = (tv ? 1 : 0) + (sv ? 1 : 0);
+          filterLabel.textContent = activeCount > 0 ? `Filter (${activeCount})` : 'Filter';
+        }
+        updatePrintKey();
+      };
+
+      if (filterBtn && filterPanel) {
+        filterBtn.onclick = (e) => {
+          e.stopPropagation();
+          filterPanel.classList.toggle('hidden');
+        };
+        filterPanel.onclick = (e) => e.stopPropagation();
+        document.addEventListener('click', () => filterPanel.classList.add('hidden'), { once: false });
+      }
+      if (tSel) tSel.onchange = applyQpFilter;
+      if (sSel) sSel.onchange = applyQpFilter;
+      if (clearBtn) {
+        clearBtn.onclick = () => {
+          if (tSel) tSel.value = '';
+          if (sSel) sSel.value = '';
+          applyQpFilter();
+        };
+      }
+      if (printModeSel) printModeSel.onchange = updatePrintKey;
+      if (qpPrintBtn) qpPrintBtn.onclick = () => { updatePrintKey(); window.print(); };
       if (window.renderMathInElement) {
         window.renderMathInElement(container, {
           delimiters: [
