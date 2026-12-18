@@ -73,6 +73,7 @@ async function buildIndex() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const chapters = [];
+  let maxMtime = 0;
 
   for (const dir of chapterDirs) {
     const chapterPath = path.join(NOTEBOOK_DIR, dir.name);
@@ -87,7 +88,12 @@ async function buildIndex() {
 
     for (const file of mdFiles) {
       const fullPath = path.join(chapterPath, file);
-      const content = await fs.readFile(fullPath, 'utf-8');
+      const [content, stat] = await Promise.all([
+        fs.readFile(fullPath, 'utf-8'),
+        fs.stat(fullPath),
+      ]);
+      const mtime = Math.round(stat.mtimeMs);
+      if (mtime > maxMtime) maxMtime = mtime;
       const tags = extractTags(content);
       tags.forEach((t) => chapterTags.add(t));
       const titleMatch = content.match(/^#\s+(.+)$/m);
@@ -99,6 +105,7 @@ async function buildIndex() {
         isQuestionBank: file === '99-question-bank.md',
         tags,
         headings: extractHeadings(content),
+        updatedAt: String(mtime),
       });
     }
 
@@ -127,6 +134,7 @@ async function buildIndex() {
   }
 
   const indexData = {
+    version: String(maxMtime),
     generatedAt: new Date().toISOString(),
     totalChapters: chapters.length,
     chapters,
@@ -185,6 +193,20 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/health' && req.method === 'GET') {
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/version' && req.method === 'GET') {
+      try {
+        const raw = await fs.readFile(path.join(NOTEBOOK_DIR, 'index.json'), 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed.version) {
+          sendJson(res, 200, { version: parsed.version });
+          return;
+        }
+      } catch {}
+      const data = await buildIndex();
+      sendJson(res, 200, { version: data.version });
       return;
     }
 

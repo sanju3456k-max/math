@@ -133,7 +133,35 @@ function getCachedIndex() {
   } catch { return null; }
 }
 function setCachedIndex(idx) {
-  try { localStorage.setItem('tgt-cache:index', JSON.stringify(idx)); } catch {}
+  try {
+    localStorage.setItem('tgt-cache:index', JSON.stringify(idx));
+    if (idx?.version) localStorage.setItem('tgt-cache:version', idx.version);
+    for (const ch of idx?.chapters || []) {
+      for (const t of ch.topics || []) {
+        if (t.updatedAt) localStorage.setItem(`tgt-cache:file-meta:${t.relPath}`, String(t.updatedAt));
+      }
+    }
+  } catch {}
+}
+function getCachedVersion() {
+  try { return localStorage.getItem('tgt-cache:version') || ''; } catch { return ''; }
+}
+function invalidateChangedFiles(newIdx) {
+  let changedCount = 0;
+  const changedPaths = new Set();
+  try {
+    for (const ch of newIdx?.chapters || []) {
+      for (const t of ch.topics || []) {
+        const prevVer = localStorage.getItem(`tgt-cache:file-meta:${t.relPath}`);
+        if (prevVer !== String(t.updatedAt || '')) {
+          localStorage.removeItem(`tgt-cache:file:${t.relPath}`);
+          changedPaths.add(t.relPath);
+          changedCount++;
+        }
+      }
+    }
+  } catch {}
+  return { changedCount, changedPaths };
 }
 function getCachedFile(relPath) {
   try { return localStorage.getItem(`tgt-cache:file:${relPath}`); } catch { return null; }
@@ -1717,19 +1745,56 @@ window.addEventListener('hashchange', () => {
   routeFromHash();
 });
 
+let lastVersionCheckAt = 0;
+
+async function checkForUpdates(force = false) {
+  const now = Date.now();
+  if (!force && now - lastVersionCheckAt < 30000) return;
+  lastVersionCheckAt = now;
+  try {
+    const vRes = await fetch('/api/version');
+    if (!vRes.ok) return;
+    const { version } = await vRes.json();
+    const localVer = getCachedVersion();
+    if (!version || (localVer && version === localVer)) return;
+
+    const idxRes = await fetch('/api/index');
+    if (!idxRes.ok) return;
+    const newIdx = await idxRes.json();
+    const { changedCount, changedPaths } = invalidateChangedFiles(newIdx);
+    state.index = newIdx;
+    setCachedIndex(newIdx);
+    renderSidebar();
+    populateModalSelectors();
+    if (state.view === 'home') renderHome();
+    else if (state.currentPath && changedPaths.has(state.currentPath) && !document.body.classList.contains('is-editing')) {
+      await loadFile(state.currentPath, state.currentChapter, null, false, true);
+    }
+    if (changedCount > 0) showToast(`Synced ${changedCount} updated ${changedCount === 1 ? 'file' : 'files'}`);
+  } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdates(false);
+});
+
 async function init() {
   applyTheme(localStorage.getItem('tgt-theme') || 'light');
   const cached = getCachedIndex();
   if (cached && Array.isArray(cached.chapters)) {
     state.index = cached;
+    renderSidebar();
+    populateModalSelectors();
+    await routeFromHash();
+    checkForUpdates(true);
   } else {
     const res = await fetch('/api/index');
     state.index = await res.json();
     setCachedIndex(state.index);
+    renderSidebar();
+    populateModalSelectors();
+    await routeFromHash();
   }
-  renderSidebar();
-  populateModalSelectors();
-  await routeFromHash();
 }
 
 init();

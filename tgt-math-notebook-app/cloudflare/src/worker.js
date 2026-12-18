@@ -41,15 +41,17 @@ function slugify(text) {
 
 async function buildIndexFromD1(db) {
   const { results } = await db
-    .prepare('SELECT path, chapter, title, is_flash, is_qbank, tags, headings FROM notes ORDER BY path ASC')
+    .prepare('SELECT path, chapter, title, is_flash, is_qbank, tags, headings, updated_at FROM notes ORDER BY path ASC')
     .all();
 
   const chapterMap = new Map();
   const rootFiles = [];
+  let maxVersion = '';
 
   for (const row of results) {
+    if (row.updated_at && row.updated_at > maxVersion) maxVersion = row.updated_at;
     if (!row.chapter) {
-      rootFiles.push({ file: row.path, relPath: row.path, title: row.title });
+      rootFiles.push({ file: row.path, relPath: row.path, title: row.title, updatedAt: row.updated_at || '' });
       continue;
     }
     if (!chapterMap.has(row.chapter)) {
@@ -75,6 +77,7 @@ async function buildIndexFromD1(db) {
       isQuestionBank: Boolean(row.is_qbank),
       tags,
       headings,
+      updatedAt: row.updated_at || '',
     });
   }
 
@@ -83,6 +86,7 @@ async function buildIndexFromD1(db) {
     .map((c) => ({ ...c, tags: [...c.tags] }));
 
   return {
+    version: maxVersion,
     generatedAt: new Date().toISOString(),
     rootFiles,
     chapters,
@@ -126,6 +130,11 @@ export default {
 
     if (pathname === '/health') {
       return json({ ok: true, runtime: 'cloudflare-worker' });
+    }
+
+    if (pathname === '/api/version' && request.method === 'GET') {
+      const row = await db.prepare('SELECT MAX(updated_at) AS v FROM notes').first();
+      return json({ version: row?.v || '' }, 200, { 'Cache-Control': 'no-store' });
     }
 
     if (pathname === '/api/index' && request.method === 'GET') {
