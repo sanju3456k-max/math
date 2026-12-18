@@ -2316,18 +2316,12 @@ async function routeFromHash() {
       await loadFile(rel, null, null, false);
       return;
     }
-    } catch (qpErr) {
-      console.error('Question paper parse fallback:', qpErr);
-    }
   }
   if (h.startsWith('#folder=')) {
     const folder = decodeURIComponent(h.slice(8));
     if (folder) {
       loadChapterFolder(folder, false);
       return;
-    }
-    } catch (qpErr) {
-      console.error('Question paper parse fallback:', qpErr);
     }
   }
   showHome(false);
