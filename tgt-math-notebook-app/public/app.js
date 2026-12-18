@@ -446,58 +446,6 @@ function enhancePreviewCanvasImages(container) {
   });
 }
 
-function renderMarkdownInto(container, rawMd, chapterFolder) {
-  let md = rawMd.replace(/^\uFEFF/, '');
-  if (state.flashMode) {
-    // Visual Flash Mode: keep Title, Quick-Recall Table, Diagrams, Cue lines, and collapsible answers
-    const lines = rawMd.split(/\r?\n/);
-    const kept = [];
-    let inTable = false;
-    let inDetails = false;
-    for (const line of lines) {
-      if (line.startsWith('# ') || line.startsWith('## Quick-Recall')) {
-        kept.push(line);
-        inTable = line.startsWith('## Quick-Recall');
-      } else if (inTable && (line.startsWith('|') || line.trim() === '')) {
-        kept.push(line);
-        if (line.trim() === '' && kept.some((l) => l.startsWith('|'))) inTable = false;
-      } else if (line.startsWith('![')) {
-        kept.push('', line, '');
-      } else if (line.startsWith('### ')) {
-        inTable = false;
-        kept.push('', line);
-      } else if (line.includes('**How to spot it:**') || line.includes('**Rule:**')) {
-        kept.push(line);
-      } else if (line.trim().startsWith('<details>')) {
-        inDetails = true;
-        kept.push('', line);
-      } else if (inDetails) {
-        kept.push(line);
-        if (line.trim().startsWith('</details>')) {
-          inDetails = false;
-          kept.push('');
-        }
-      }
-    }
-    md = kept.join('\n') || rawMd;
-  }
-
-  // Rewrite relative ./assets/ paths (using staged local dataUrl if pending, else /notebook-assets/)
-  if (chapterFolder) {
-    md = md.replace(/\]\(\.\/assets\/([^)]+)\)/g, (_, fname) => {
-      const staged = pendingImages.get(fname);
-      return staged ? `](${staged.dataUrl})` : `](/notebook-assets/${chapterFolder}/assets/${fname})`;
-    });
-  }
-
-  // Protect $$...$$ and $...$ math spans from Marked (prevents _, \{, and | inside tables from breaking)
-  const mathBlocks = [];
-  const stashMath = (match) => {
-    const idx = mathBlocks.length;
-    mathBlocks.push(match);
-    return `%%MATH_BLOCK_${idx}%%`;
-  };
-
 function gcdNum(a, b) {
   a = Math.abs(Math.round(a));
   b = Math.abs(Math.round(b));
@@ -754,6 +702,59 @@ function resolveElevateBlock(rawBlock) {
   return { text: out, hasVars: Object.keys(vars).length > 0 };
 }
 
+
+function renderMarkdownInto(container, rawMd, chapterFolder) {
+  let md = rawMd.replace(/^\uFEFF/, '');
+  if (state.flashMode) {
+    // Visual Flash Mode: keep Title, Quick-Recall Table, Diagrams, Cue lines, and collapsible answers
+    const lines = rawMd.split(/\r?\n/);
+    const kept = [];
+    let inTable = false;
+    let inDetails = false;
+    for (const line of lines) {
+      if (line.startsWith('# ') || line.startsWith('## Quick-Recall')) {
+        kept.push(line);
+        inTable = line.startsWith('## Quick-Recall');
+      } else if (inTable && (line.startsWith('|') || line.trim() === '')) {
+        kept.push(line);
+        if (line.trim() === '' && kept.some((l) => l.startsWith('|'))) inTable = false;
+      } else if (line.startsWith('![')) {
+        kept.push('', line, '');
+      } else if (line.startsWith('### ')) {
+        inTable = false;
+        kept.push('', line);
+      } else if (line.includes('**How to spot it:**') || line.includes('**Rule:**')) {
+        kept.push(line);
+      } else if (line.trim().startsWith('<details>')) {
+        inDetails = true;
+        kept.push('', line);
+      } else if (inDetails) {
+        kept.push(line);
+        if (line.trim().startsWith('</details>')) {
+          inDetails = false;
+          kept.push('');
+        }
+      }
+    }
+    md = kept.join('\n') || rawMd;
+  }
+
+  // Rewrite relative ./assets/ paths (using staged local dataUrl if pending, else /notebook-assets/)
+  if (chapterFolder) {
+    md = md.replace(/\]\(\.\/assets\/([^)]+)\)/g, (_, fname) => {
+      const staged = pendingImages.get(fname);
+      return staged ? `](${staged.dataUrl})` : `](/notebook-assets/${chapterFolder}/assets/${fname})`;
+    });
+  }
+
+  // Protect $$...$$ and $...$ math spans from Marked (prevents _, \{, and | inside tables from breaking)
+  const mathBlocks = [];
+  const stashMath = (match) => {
+    const idx = mathBlocks.length;
+    mathBlocks.push(match);
+    return `%%MATH_BLOCK_${idx}%%`;
+  };
+
   // Detect Elevate-style Question Bank blocks (supports both A) and A: option formats)
   const hasElevateQuestions = /(?:^|\n)\s*Q(?:uestion)?\s*\d+\b/im.test(md) &&
     /(?:^|\n)\s*A[):]\s+/m.test(md) && /(?:^|\n)\s*B[):]\s+/m.test(md);
@@ -878,8 +879,9 @@ function resolveElevateBlock(rawBlock) {
           </details>
         ` : '';
 
-        const chId = (state.currentChapter || '').slice(0, 2) || '00';
         const relSrc = sourceFile || state.currentPath || '';
+        const srcFolder = relSrc.includes('/') ? relSrc.split('/')[0] : '';
+        const chId = (srcFolder || state.currentChapter || '').slice(0, 2) || '00';
         const shortSrc = relSrc.includes('/') ? relSrc.split('/').slice(1).join('/') : relSrc;
         const pinKey = `${chId}/${shortSrc}#${qNum}`;
         const isMarked = (getLocalTestHistory().b || []).includes(pinKey);
@@ -953,7 +955,7 @@ function resolveElevateBlock(rawBlock) {
             ` : ''}
             <div class="qp-test-setup">
               <label class="qp-time-wrap" title="Test duration in minutes (default: 1 min per question)">
-                <input type="number" id="qpTestMinsInput" class="qp-time-input" min="1" max="300" value="${Math.max(1, parsedCards.length)}" aria-label="Test duration in minutes" />
+                <input type="number" id="qpTestMinsInput" class="qp-time-input" min="1" max="300" value="${/^\d+$/.test(timeMeta || '') && Number(timeMeta) > 0 ? Math.min(300, Number(timeMeta)) : Math.max(1, parsedCards.length)}" aria-label="Test duration in minutes" />
                 <span>m</span>
               </label>
               <button type="button" class="btn btn-primary qp-test-launch-btn" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
@@ -1073,6 +1075,24 @@ function resolveElevateBlock(rawBlock) {
       let testTotalSeconds = 0;
       let testRemainingSeconds = 0;
       let userEditedTestTime = false;
+      const sessionMarks = new Set();
+
+      const setMarkVisual = (mBtn, on) => {
+        mBtn.classList.toggle('is-marked', on);
+        const svg = mBtn.querySelector('svg');
+        if (svg) svg.setAttribute('fill', on ? 'currentColor' : 'none');
+      };
+
+      const clearSessionMarkVisuals = () => {
+        container.querySelectorAll('[data-mark-pin]').forEach((mBtn) => setMarkVisual(mBtn, false));
+      };
+
+      const restoreGlobalMarks = () => {
+        const bSet = new Set(getLocalTestHistory().b || []);
+        container.querySelectorAll('[data-mark-pin]').forEach((mBtn) => {
+          setMarkVisual(mBtn, bSet.has(mBtn.dataset.markPin));
+        });
+      };
 
       if (testMinsInput) {
         testMinsInput.oninput = () => { userEditedTestTime = true; };
@@ -1109,6 +1129,8 @@ function resolveElevateBlock(rawBlock) {
         if (testBar) testBar.classList.add('hidden');
         if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
         container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
+        sessionMarks.clear();
+        restoreGlobalMarks();
         [filterBtn, searchInput, regenBtn, shuffleBtn, toggleAllBtn].forEach((b) => { if (b) b.disabled = false; });
         if (testModeBtn) testModeBtn.textContent = 'Test Mode';
       };
@@ -1132,6 +1154,8 @@ function resolveElevateBlock(rawBlock) {
         document.body.classList.add('is-testing');
         container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
         container.querySelectorAll('.qp-sol').forEach((d) => { d.open = false; });
+        sessionMarks.clear();
+        clearSessionMarkVisuals();
         if (qpPaperEl) { qpPaperEl.classList.add('in-test'); qpPaperEl.classList.remove('is-paused'); }
         if (pauseShieldEl) pauseShieldEl.classList.add('hidden');
         if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
@@ -1180,6 +1204,7 @@ function resolveElevateBlock(rawBlock) {
           const correctKey = (item.dataset.correct || '').trim().toUpperCase();
           const selectedBtn = item.querySelector('.qp-opt.is-selected');
           const picked = selectedBtn ? (selectedBtn.dataset.optKey || '').trim().toUpperCase() : '';
+          item.dataset.picked = picked;
           item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
           if (!picked) {
             unattemptedCount++;
@@ -1220,27 +1245,24 @@ function resolveElevateBlock(rawBlock) {
             if (!topicMap.has(key)) topicMap.set(key, [tName, stName, 0, 0, 0]);
             const stat = topicMap.get(key);
             const cKey = (item.dataset.correct || '').trim().toUpperCase();
-            const isWrong = Boolean(item.querySelector('.qp-opt.is-wrong'));
-            const isCorrect = !isWrong && Boolean(item.querySelector('.qp-opt.is-correct'));
+            const pickedKey = (item.dataset.picked || '').trim().toUpperCase();
+            const isWrong = Boolean(pickedKey && item.querySelector('.qp-opt.is-wrong'));
+            const isCorrect = Boolean(pickedKey && !isWrong);
             const rel = item.dataset.file || state.currentPath || '';
             const shortFile = rel.includes('/') ? rel.split('/').slice(1).join('/') : rel;
             const qNum = cardObj?.qNum || `Q${qIdx + 1}`;
             const pinKey = item.dataset.pin || `${chId}/${shortFile}#${qNum}`;
-            let pickedKey = '';
             if (isWrong) {
-              pickedKey = (item.querySelector('.qp-opt.is-wrong')?.dataset.optKey || '').toUpperCase();
               stat[3] += 1;
               seenPins.push(pinKey);
+              const preview = (cardObj?.stemText || item.querySelector('.qp-stmt')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 68);
+              newPins.push({ pinKey, val: [tName, stName, pickedKey, cKey, 1, preview] });
             } else if (isCorrect) {
-              pickedKey = cKey;
               stat[2] += 1;
               seenPins.push(pinKey);
             } else {
+              // Skipped / Unattempted — never record in seenPins or mistakes
               stat[4] += 1;
-            }
-            if (isWrong || !pickedKey) {
-              const preview = (cardObj?.stemText || item.querySelector('.qp-stmt')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 68);
-              newPins.push({ pinKey, val: [tName, stName, pickedKey, cKey, 1, preview] });
             }
           });
           const attemptTuple = [
@@ -1253,7 +1275,14 @@ function resolveElevateBlock(rawBlock) {
             testSeconds,
             [...topicMap.values()],
           ];
+          if (sessionMarks.size > 0) {
+            const cur = getLocalTestHistory();
+            cur.b = [...new Set([...(cur.b || []), ...sessionMarks])].slice(0, 1000);
+            setLocalTestHistory(cur);
+          }
           saveCompactTestRecord(attemptTuple, newPins, seenPins);
+          sessionMarks.clear();
+          restoreGlobalMarks();
         } catch {}
         const okPct = total > 0 ? (correctCount / total) * 100 : 0;
         const badPct = total > 0 ? (wrongCount / total) * 100 : 0;
@@ -1397,10 +1426,17 @@ function resolveElevateBlock(rawBlock) {
         container.querySelectorAll('[data-mark-pin]').forEach((mBtn) => {
           mBtn.onclick = (e) => {
             e.stopPropagation();
-            const nowMarked = toggleBookmarkPin(mBtn.dataset.markPin);
-            mBtn.classList.toggle('is-marked', nowMarked);
-            const svg = mBtn.querySelector('svg');
-            if (svg) svg.setAttribute('fill', nowMarked ? 'currentColor' : 'none');
+            const pk = mBtn.dataset.markPin;
+            if (testModeActive && !testSubmitted) {
+              const nowMarked = !sessionMarks.has(pk);
+              if (nowMarked) sessionMarks.add(pk);
+              else sessionMarks.delete(pk);
+              setMarkVisual(mBtn, nowMarked);
+              showToast(nowMarked ? 'Marked for review' : 'Mark removed');
+              return;
+            }
+            const nowMarked = toggleBookmarkPin(pk);
+            setMarkVisual(mBtn, nowMarked);
             showToast(nowMarked ? 'Question marked' : 'Mark removed');
           };
         });
@@ -4087,6 +4123,14 @@ async function saveCompactTestRecord(attemptTuple, newPins, seenPins = []) {
   const cur = getLocalTestHistory();
   cur.a = [attemptTuple, ...cur.a].slice(0, 60);
   const xSet = new Set(cur.x || []);
+  const wrongPinSet = new Set(newPins.map((p) => p.pinKey));
+  // Update based on last attempt: any attempted question not wrong in this attempt is now Correct
+  for (const pk of seenPins) {
+    if (!wrongPinSet.has(pk)) {
+      delete cur.m[pk];
+      xSet.add(pk);
+    }
+  }
   for (const { pinKey, val } of newPins) {
     xSet.delete(pinKey);
     const prev = cur.m[pinKey];
@@ -4144,7 +4188,10 @@ async function hydratePinBlocks(pins) {
       } catch {}
     }
     if (!md) continue;
-    const rawBlocks = md.split(/\n-{3,}\n/).map((b) => b.trim()).filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
+    const rawBlocks = md
+      .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
+      .map((b) => b.trim())
+      .filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
     for (const w of wanted) {
       if (!firstChapter) firstChapter = w.chFolder;
       const numDigits = (w.qNum || '').replace(/\D+/g, '');
@@ -4192,6 +4239,122 @@ async function launchRetestFromPins(pins, titleLabel = 'Mistake Bank Re-Test') {
   });
 }
 
+function parseMdSpan(txt) {
+  const localMath = [];
+  const stash = (m) => {
+    const id = localMath.length;
+    localMath.push(m);
+    return `%%LOCAL_MATH_${id}%%`;
+  };
+  const s = String(txt || '')
+    .replace(/\$\$[\s\S]+?\$\$/g, stash)
+    .replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stash);
+  const h = window.marked ? window.marked.parseInline(s) : escapeHtml(s);
+  return h.replace(/%%LOCAL_MATH_(\d+)%%/g, (_, i) =>
+    localMath[Number(i)].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  );
+}
+
+const chapterCatalogCache = new Map();
+
+async function loadChapterQuestionCatalog(chapterFolder) {
+  const ch = state.index?.chapters?.find((c) => c.folder === chapterFolder);
+  if (!ch) return [];
+  const chId = ch.id || chapterFolder.slice(0, 2);
+  const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
+  const cacheKey = `${chapterFolder}::${qbFiles.map((f) => `${f.relPath}:${f.updatedAt || ''}:${f.questionCount || ''}`).join('|')}`;
+  if (chapterCatalogCache.has(cacheKey)) return chapterCatalogCache.get(cacheKey);
+  const items = [];
+  for (const qf of qbFiles) {
+    let md = '';
+    try { md = await fetchNoteContentForExport(qf.relPath); } catch {}
+    if (!md) continue;
+    const fileTitle = (md.match(/^Title:\s*(.+)$/im)?.[1] || qf.title || qf.file.replace(/\.md$/i, '')).trim();
+    const blocks = md
+      .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
+      .map((b) => b.trim())
+      .filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
+    blocks.forEach((blk, idx) => {
+      const qHdr = blk.match(/^Q(?:uestion)?\s*(\d+)\b/im);
+      const qNum = qHdr ? `Q${qHdr[1]}` : `Q${idx + 1}`;
+      const pinKey = `${chId}/${qf.file}#${qNum}`;
+      const topic = (blk.match(/^Topic:\s*(.+)$/im)?.[1] || 'General').trim();
+      const subtopic = (blk.match(/^Subtopic:\s*(.+)$/im)?.[1] || 'General').trim();
+      const ans = (blk.match(/^(?:Correct(?:\s*Answer)?|Answer|Ans)\s*:\s*(.+)$/im)?.[1] || '').trim();
+      const qLine = (blk.match(/^Question:\s*(.+)$/im)?.[1] || blk.split('\n').find((l) => l.trim() && !/^(?:Q\d+|Topic|Subtopic|Type|Difficulty|Points|FixedVars|FormulaVars|Variables):/i.test(l.trim())) || '').trim();
+      const hasVars = /\{[a-zA-Z_]\w*\s*:|^(?:Variables|FormulaVars|FixedVars):/im.test(blk);
+      items.push({
+        pinKey,
+        chId,
+        chFolder: ch.folder,
+        chTitle: ch.title,
+        relPath: qf.relPath,
+        file: qf.file,
+        fileTitle,
+        qNum,
+        topic,
+        subtopic,
+        correctKey: ans,
+        stemPreview: qLine,
+        hasVars,
+        rawBlock: blk,
+      });
+    });
+  }
+  chapterCatalogCache.set(cacheKey, items);
+  return items;
+}
+
+function renderDonutSvg(correct, wrong, unattempted, label = 'Accuracy') {
+  const total = Math.max(1, correct + wrong + unattempted);
+  const cPct = (correct / total) * 100;
+  const wPct = (wrong / total) * 100;
+  const acc = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : 0;
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  const cLen = (cPct / 100) * circ;
+  const wLen = (wPct / 100) * circ;
+  return `
+    <div class="ana-donut-card">
+      <svg class="ana-donut-svg" viewBox="0 0 96 96" width="88" height="88" aria-label="${escapeHtml(label)}">
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10" />
+        ${cLen > 0 ? `<circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--green)" stroke-width="10" stroke-dasharray="${cLen.toFixed(1)} ${circ.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 48 48)" />` : ''}
+        ${wLen > 0 ? `<circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--red)" stroke-width="10" stroke-dasharray="${wLen.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${(-cLen).toFixed(1)}" transform="rotate(-90 48 48)" />` : ''}
+        <text x="48" y="46" text-anchor="middle" class="ana-donut-val">${acc}%</text>
+        <text x="48" y="59" text-anchor="middle" class="ana-donut-lbl">${escapeHtml(label)}</text>
+      </svg>
+      <div class="ana-donut-legend">
+        <div><span class="ana-dot ana-dot-ok"></span>Correct: <strong>${correct}</strong></div>
+        <div><span class="ana-dot ana-dot-bad"></span>Wrong: <strong>${wrong}</strong></div>
+        <div><span class="ana-dot ana-dot-muted"></span>Remaining: <strong>${unattempted}</strong></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderMasteryBarChart(rows, title = 'Mastery Breakdown') {
+  if (!rows.length) return '';
+  const topRows = rows.slice(0, 10);
+  return `
+    <div class="ana-chart-card">
+      <div class="ana-chart-title">${escapeHtml(title)}</div>
+      <div class="ana-chart-bars">
+        ${topRows.map((r) => {
+          const pct = Math.max(0, Math.min(100, r.acc ?? 0));
+          const cls = pct >= 75 ? 'ana-bar-ok' : pct >= 50 ? 'ana-bar-mid' : 'ana-bar-bad';
+          return `
+            <div class="ana-chart-row">
+              <span class="ana-chart-lbl" title="${escapeHtml(r.label)}">${escapeHtml(r.label)}</span>
+              <div class="ana-bar"><span class="${cls}" style="width:${pct}%"></span></div>
+              <span class="ana-chart-val">${pct}%</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 async function loadTestAnalyticsView(filterChapter = null, pushHash = true, restoreScroll = false) {
   saveCurrentScrollPosition();
   state.view = 'reader';
@@ -4209,130 +4372,364 @@ async function loadTestAnalyticsView(filterChapter = null, pushHash = true, rest
   el.exportBtn.disabled = true;
 
   const hist = await fetchTestHistory();
-  let selectedChapterId = filterChapter ? filterChapter.slice(0, 2) : 'all';
-  let activeTab = 'chapters';
+  let drillChapter = filterChapter || null;
+  let groupMode = 'subtopic'; // 'file' | 'subtopic'
+  let drillGroupVal = null;
+  let drillGroupLabel = null;
+  let activeTab = 'explore';
+  let qFilter = 'all'; // 'all' | 'wrong' | 'correct' | 'unattempted' | 'marked'
+  let catalogLoading = false;
 
-  const renderAnalytics = () => {
+  const launchBlocksInTestMode = (blocks, titleLabel, chFolder) => {
+    if (!blocks.length) {
+      showToast('No questions available in this selection');
+      return;
+    }
+    state.view = 'reader';
+    state.currentPath = '__retest__/drill';
+    state.currentChapter = chFolder || null;
+    const combinedMd = `Title: ${titleLabel}\nTime: ${blocks.length}\n\n` + blocks.map((b) => (b.relPath ? `__FILE__: ${b.relPath}\n${b.rawBlock}` : b)).join('\n\n---\n\n');
+    state.currentContent = combinedMd;
+    renderMarkdownInto(el.readerView, combinedMd, state.currentChapter);
+    setSubpageBar({
+      title: titleLabel,
+      onBack: () => loadTestAnalyticsView(drillChapter, true, true),
+      showFlash: false,
+      showEdit: false,
+      showPrint: true,
+      showExport: false,
+    });
+    updateMobileNavState();
+    resetContentScroll();
+    requestAnimationFrame(() => document.getElementById('qpTestModeBtn')?.click());
+  };
+
+  const renderAnalytics = async () => {
     const masteredSet = new Set(hist.x || []);
-    const attempts = selectedChapterId === 'all'
-      ? (hist.a || [])
-      : (hist.a || []).filter((r) => r[1] === selectedChapterId);
+    const seenSet = new Set(hist.s || []);
+    const markedSet = new Set(hist.b || []);
+    // Ignore legacy empty-pick entries that were previously recorded for skipped questions
+    const wrongMap = Object.fromEntries(
+      Object.entries(hist.m || {}).filter(([, val]) => Array.isArray(val) && Boolean(String(val[2] || '').trim()))
+    );
 
+    const selChId = drillChapter ? drillChapter.slice(0, 2) : null;
+    const attempts = selChId ? (hist.a || []).filter((r) => r[1] === selChId) : (hist.a || []);
     const totalTests = attempts.length;
     const totalQ = attempts.reduce((s, r) => s + (r[3] || 0), 0);
     const totalCorrect = attempts.reduce((s, r) => s + (r[4] || 0), 0);
+    const totalWrong = attempts.reduce((s, r) => s + (r[5] || 0), 0);
     const overallAcc = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
 
-    const topicAgg = new Map();
-    for (const r of attempts) {
-      const chObj = resolveChapterById(r[1]);
-      const chName = chObj ? chObj.title : `Ch ${r[1]}`;
-      for (const ts of (r[7] || [])) {
-        const [tName, stName, c, w, sk] = ts;
-        const key = `${chName}|||${tName || 'General'}|||${stName || ''}`;
-        if (!topicAgg.has(key)) {
-          topicAgg.set(key, { chapter: chName, topic: tName || 'General', subtopic: stName || '', correct: 0, wrong: 0, skipped: 0, total: 0 });
-        }
-        const cur = topicAgg.get(key);
-        cur.correct += c || 0;
-        cur.wrong += w || 0;
-        cur.skipped += sk || 0;
-        cur.total += (c || 0) + (w || 0) + (sk || 0);
-      }
-    }
-
-    const topicRows = [...topicAgg.values()].sort((a, b) => (a.correct / (a.total || 1)) - (b.correct / (b.total || 1)));
-    const mistakes = Object.entries(hist.m || {})
-      .filter(([pinKey]) => !masteredSet.has(pinKey) && (selectedChapterId === 'all' || pinKey.startsWith(`${selectedChapterId}/`)))
+    const mistakes = Object.entries(wrongMap)
+      .filter(([pinKey]) => !masteredSet.has(pinKey) && (!selChId || pinKey.startsWith(`${selChId}/`)))
       .map(([pinKey, val]) => {
         const [chAndFile, qNum] = pinKey.split('#');
         const chId = chAndFile.split('/')[0];
         const file = chAndFile.split('/').slice(1).join('/');
         const chObj = resolveChapterById(chId);
         return {
-          pinKey,
-          chId,
-          chFolder: chObj?.folder || '',
-          chTitle: chObj?.title || `Ch ${chId}`,
-          relPath: chObj ? `${chObj.folder}/${file}` : '',
-          qNum: qNum || '',
-          topic: val[0] || 'General',
-          subtopic: val[1] || '',
-          pickedKey: val[2] || '',
-          correctKey: val[3] || '',
-          count: val[4] || 1,
-          preview: val[5] || '',
+          pinKey, chId, chFolder: chObj?.folder || '', chTitle: chObj?.title || `Ch ${chId}`,
+          relPath: chObj ? `${chObj.folder}/${file}` : '', qNum: qNum || '',
+          topic: val[0] || 'General', subtopic: val[1] || '',
+          pickedKey: val[2] || '', correctKey: val[3] || '', count: val[4] || 1, preview: val[5] || '',
         };
       });
 
-    const chapterOptions = ['<option value="all">All Chapters</option>'];
-    const allChapters = (state.index?.chapters || []).filter((c) => selectedChapterId === 'all' || c.id === selectedChapterId);
-    (state.index?.chapters || []).forEach((c) => {
-      chapterOptions.push(`<option value="${escapeHtml(c.id)}" ${selectedChapterId === c.id ? 'selected' : ''}>${escapeHtml(c.title)}</option>`);
-    });
+    let exploreHtml = '';
+    let chartPairHtml = '';
+    const pctCls = (seen, acc) => (seen === 0 ? '' : acc >= 80 ? 'ana-pct-ok' : acc >= 50 ? 'ana-pct-mid' : 'ana-pct-bad');
+    const renderSegBar = (correct, wrong, total) => {
+      const d = Math.max(1, total);
+      const cw = ((correct / d) * 100).toFixed(1);
+      const ww = ((wrong / d) * 100).toFixed(1);
+      return `<div class="ana-seg-bar" aria-hidden="true"><span class="seg-ok" style="width:${cw}%"></span><span class="seg-bad" style="width:${ww}%"></span></div>`;
+    };
 
-    const seenSet = new Set(hist.s || []);
-    const markedSet = new Set(hist.b || []);
-    const chaptersHtml = allChapters.map((ch) => {
-      const chId = ch.id || ch.folder.slice(0, 2);
-      const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
-      const totalBankQs = qbFiles.reduce((s, t) => s + (typeof t.questionCount === 'number' ? t.questionCount : 0), 0);
-      const noteCount = ch.topics.filter((t) => !t.isQuestionBank).length;
-      const chSeen = [...seenSet].filter((k) => k.startsWith(`${chId}/`)).length;
-      const chWrong = Object.keys(hist.m || {}).filter((k) => !masteredSet.has(k) && k.startsWith(`${chId}/`)).length;
-      const chMarked = [...markedSet].filter((k) => k.startsWith(`${chId}/`)).length;
-      const chAttempts = (hist.a || []).filter((r) => r[1] === chId);
-      const chQ = chAttempts.reduce((s, r) => s + (r[3] || 0), 0);
-      const chCorrect = chAttempts.reduce((s, r) => s + (r[4] || 0), 0);
-      const chAcc = chQ > 0 ? Math.round((chCorrect / chQ) * 100) : null;
-      const chTopics = [...new Set(
-        chAttempts.flatMap((r) => (r[7] || []).map((ts) => ts[0]).filter(Boolean))
-      )];
-      const unattempted = Math.max(0, totalBankQs - chSeen);
-      return `
-        <div class="ana-topic-card">
+    if (!drillChapter) {
+      // LEVEL 0: All Chapters (Donut synced 1:1 with unique last-attempt pins)
+      const chapters = state.index?.chapters || [];
+      const chChartRows = [];
+      let uniqueCorrect = 0;
+      let uniqueWrong = 0;
+      let uniqueUnattempted = 0;
+
+      const chRows = chapters.map((ch) => {
+        const chId = ch.id || ch.folder.slice(0, 2);
+        const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
+        const totalBankQs = qbFiles.reduce((s, t) => s + (typeof t.questionCount === 'number' ? t.questionCount : 0), 0);
+        const chWrong = Object.keys(wrongMap).filter((k) => !masteredSet.has(k) && k.startsWith(`${chId}/`)).length;
+        const chSeenSet = new Set([
+          ...seenSet,
+          ...masteredSet,
+          ...Object.keys(wrongMap).filter((k) => !masteredSet.has(k)),
+        ].filter((k) => k.startsWith(`${chId}/`)));
+        const chSeen = chSeenSet.size;
+        const chMarked = [...markedSet].filter((k) => k.startsWith(`${chId}/`)).length;
+        const chCorrect = Math.max(0, chSeen - chWrong);
+        const chAcc = chSeen > 0 ? Math.round((chCorrect / chSeen) * 100) : 0;
+        const unattempted = Math.max(0, totalBankQs - chSeen);
+        uniqueCorrect += chCorrect;
+        uniqueWrong += chWrong;
+        uniqueUnattempted += unattempted;
+        if (chSeen > 0) chChartRows.push({ label: ch.title, acc: chAcc });
+        return { ch, qbFiles, totalBankQs, chSeen, chCorrect, chWrong, chMarked, chAcc, unattempted };
+      });
+      chRows.sort((a, b) => (b.totalBankQs > 0 ? 1 : 0) - (a.totalBankQs > 0 ? 1 : 0));
+
+      const chCards = chRows.map(({ ch, qbFiles, totalBankQs, chSeen, chCorrect, chWrong, chMarked, chAcc }) => `
+        <div class="ana-topic-card ana-drill-card ${totalBankQs === 0 ? 'ana-card-muted' : ''}" data-drill-ch="${escapeHtml(ch.folder)}" role="button" tabindex="0">
           <div class="ana-topic-top">
             <div>
-              <div class="ana-topic-ch">${noteCount} Notes · ${qbFiles.length} Q-Bank${qbFiles.length === 1 ? '' : 's'}</div>
+              <div class="ana-topic-ch">${qbFiles.length} Q-Bank${qbFiles.length === 1 ? '' : 's'}</div>
               <div class="ana-topic-name">${escapeHtml(ch.title)}</div>
             </div>
-            <div class="ana-topic-pct">${chAcc !== null ? `${chAcc}%` : '—'}</div>
+            <div class="ana-topic-pct ${pctCls(chSeen, chAcc)}">${chSeen > 0 ? `${chAcc}%` : '—'}</div>
           </div>
+          ${renderSegBar(chCorrect, chWrong, totalBankQs)}
           <div class="ana-ch-stats">
-            <span>Total Qs: <strong>${totalBankQs}</strong></span>
-            <span>Attempted: <strong>${chSeen}</strong></span>
-            <span>Unattempted: <strong>${unattempted}</strong></span>
-            <span class="ana-picked">Wrong: <strong>${chWrong}</strong></span>
-            <span>Marked: <strong>${chMarked}</strong></span>
-          </div>
-          ${chTopics.length ? `<div class="ana-ch-topics">${chTopics.map((t) => `<span class="ana-ch-pill">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
-          <div class="ana-ch-actions">
-            <button type="button" class="btn btn-ghost ana-master-btn" data-ana-filter-ch="${escapeHtml(chId)}">Topic Breakdown</button>
-            <button type="button" class="btn btn-ghost ana-master-btn" data-ana-custom-ch="${escapeHtml(ch.folder)}">Custom Test</button>
+            <span><strong>${chSeen}/${totalBankQs}</strong> Done</span>
+            ${chWrong > 0 ? `<span class="ana-picked"><strong>${chWrong}</strong> Wrong</span>` : ''}
+            ${chMarked > 0 ? `<span><strong>${chMarked}</strong> Marked</span>` : ''}
           </div>
         </div>
-      `;
-    }).join('') || '<p class="ana-empty">No chapters found.</p>';
+      `).join('');
 
-    const topicsHtml = topicRows.length
-      ? topicRows.map((r) => {
-          const acc = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
-          const barClass = acc >= 75 ? 'ana-bar-ok' : acc >= 50 ? 'ana-bar-mid' : 'ana-bar-bad';
+      chartPairHtml = `
+        <div class="ana-charts-row">
+          ${renderDonutSvg(uniqueCorrect, uniqueWrong, uniqueUnattempted, 'Overall')}
+          ${renderMasteryBarChart(chChartRows, 'Chapter Accuracy')}
+        </div>
+      `;
+      exploreHtml = chCards || '<p class="ana-empty">No chapters found.</p>';
+    } else {
+      // Load live catalog for drillChapter
+      const catalog = await loadChapterQuestionCatalog(drillChapter);
+      const chObj = state.index?.chapters?.find((c) => c.folder === drillChapter);
+      const statsOf = (list) => {
+        let correct = 0, wrong = 0, unattempted = 0, marked = 0;
+        for (const item of list) {
+          const isWrong = Boolean(wrongMap[item.pinKey] && !masteredSet.has(item.pinKey));
+          const isSeen = seenSet.has(item.pinKey) || masteredSet.has(item.pinKey) || isWrong;
+          if (isWrong) wrong++;
+          else if (isSeen) correct++;
+          else unattempted++;
+          if (markedSet.has(item.pinKey)) marked++;
+        }
+        const seen = correct + wrong;
+        const acc = seen > 0 ? Math.round((correct / seen) * 100) : 0;
+        return { total: list.length, seen, unattempted, wrong, marked, correctEst: correct, acc };
+      };
+
+      const bcParts = [
+        `<button type="button" class="crumb-link" data-drill-reset="1">All Chapters</button>`,
+        `<span class="crumb-sep">/</span>`,
+        drillGroupVal
+          ? `<button type="button" class="crumb-link" data-drill-ch="${escapeHtml(drillChapter)}">${escapeHtml(chObj?.title || drillChapter)}</button>`
+          : `<span class="crumb-current">${escapeHtml(chObj?.title || drillChapter)}</span>`,
+      ];
+      if (drillGroupVal) {
+        bcParts.push(`<span class="crumb-sep">/</span><span class="crumb-current">${escapeHtml(drillGroupLabel || drillGroupVal)}</span>`);
+      }
+      const breadcrumbHtml = `<div class="ana-breadcrumb">${bcParts.join('')}</div>`;
+
+      const groupKeyOf = (q) => (
+        groupMode === 'file' ? q.relPath : (q.subtopic || q.topic || 'General')
+      );
+
+      if (!drillGroupVal) {
+        // LEVEL 1: Whole-Chapter Graphical Analysis + Filter (By Subtopic | By Q-Bank)
+        const chSt = statsOf(catalog);
+        const grouped = new Map();
+        for (const q of catalog) {
+          const gKey = groupKeyOf(q);
+          if (!grouped.has(gKey)) grouped.set(gKey, []);
+          grouped.get(gKey).push(q);
+        }
+        const chartRows = [];
+        const groupCards = [...grouped.entries()].map(([gKey, list]) => {
+          const st = statsOf(list);
+          const first = list[0];
+          let title = gKey;
+          let subtitle = '';
+          if (groupMode === 'file') {
+            title = first?.fileTitle || first?.file || gKey;
+            const subSet = new Set(list.map((x) => x.subtopic).filter(Boolean));
+            subtitle = `${first?.file || ''} · ${subSet.size} Subtopic${subSet.size === 1 ? '' : 's'}`;
+          } else {
+            title = gKey;
+            const fileLabels = [...new Set(list.map((x) => x.fileTitle || x.file).filter(Boolean))];
+            subtitle = fileLabels.length === 1 ? fileLabels[0] : `${fileLabels.length} Q-Banks`;
+          }
+          if (st.seen > 0) chartRows.push({ label: title, acc: st.acc });
           return `
-            <div class="ana-topic-card">
+            <div class="ana-topic-card ana-drill-card" data-drill-group="${escapeHtml(gKey)}" data-drill-label="${escapeHtml(title)}" role="button" tabindex="0">
               <div class="ana-topic-top">
                 <div>
-                  <div class="ana-topic-ch">${escapeHtml(r.chapter)}${r.subtopic ? ` · ${escapeHtml(r.subtopic)}` : ''}</div>
-                  <div class="ana-topic-name">${escapeHtml(r.topic)}</div>
+                  <div class="ana-topic-ch">${escapeHtml(subtitle)}</div>
+                  <div class="ana-topic-name">${escapeHtml(title)}</div>
                 </div>
-                <div class="ana-topic-pct">${acc}%</div>
+                <div class="ana-topic-pct ${pctCls(st.seen, st.acc)}">${st.seen > 0 ? `${st.acc}%` : '—'}</div>
               </div>
-              <div class="ana-bar"><span class="${barClass}" style="width:${acc}%"></span></div>
-              <div class="ana-topic-meta">${r.correct} correct · ${r.wrong} wrong · ${r.skipped} skipped (${r.total} Qs)</div>
+              ${renderSegBar(st.correctEst, st.wrong, st.total)}
+              <div class="ana-ch-stats">
+                <span><strong>${st.seen}/${st.total}</strong> Done</span>
+                ${st.wrong > 0 ? `<span class="ana-picked"><strong>${st.wrong}</strong> Wrong</span>` : ''}
+                ${st.marked > 0 ? `<span><strong>${st.marked}</strong> Marked</span>` : ''}
+              </div>
             </div>
           `;
-        }).join('')
-      : '<p class="ana-empty">No topic data yet. Complete a test in Test Mode to see weak &amp; strong topics.</p>';
+        }).join('');
+        const chartTitle = groupMode === 'file' ? 'Q-Bank Accuracy' : 'Subtopic Accuracy';
+        const filterBarHtml = `
+          <div class="ana-controls-row" style="margin-bottom:10px;">
+            <div class="folder-tabs" role="tablist" aria-label="Group chapter questions by">
+              <button type="button" class="folder-tab ${groupMode === 'subtopic' ? 'active' : ''}" data-ana-group="subtopic">By Subtopic</button>
+              <button type="button" class="folder-tab ${groupMode === 'file' ? 'active' : ''}" data-ana-group="file">By File</button>
+            </div>
+            <button type="button" class="btn btn-primary" id="anaOpenBuilderBtn">Custom Test</button>
+          </div>
+        `;
+        chartPairHtml = `
+          ${breadcrumbHtml}
+          <div class="ana-charts-row">
+            ${renderDonutSvg(chSt.correctEst, chSt.wrong, chSt.unattempted, 'Chapter')}
+            ${renderMasteryBarChart(chartRows, chartTitle)}
+          </div>
+          ${filterBarHtml}
+        `;
+        exploreHtml = groupCards || '<p class="ana-empty">No Q-Bank questions found in this chapter.</p>';
+      } else {
+        // LEVEL 2: Selected Subtopic / Q-Bank -> Graphical Analysis + Questions
+        const subQs = catalog.filter((q) => groupKeyOf(q) === drillGroupVal);
+        const sSt = statsOf(subQs);
+        const groupLabel = drillGroupLabel || drillGroupVal;
+        const unitLabel = groupMode === 'file' ? 'Q-Bank' : 'Subtopic';
+        const qFilterPills = [
+          { id: 'all', label: `All (${sSt.total})`, show: true },
+          { id: 'wrong', label: `Wrong (${sSt.wrong})`, show: sSt.wrong > 0 },
+          { id: 'correct', label: `Correct (${sSt.correctEst})`, show: sSt.correctEst > 0 },
+          { id: 'unattempted', label: `Unattempted (${sSt.unattempted})`, show: sSt.unattempted > 0 },
+          { id: 'marked', label: `Marked (${sSt.marked})`, show: sSt.marked > 0 },
+        ].filter((p) => p.show);
+        if (!qFilterPills.some((p) => p.id === qFilter)) qFilter = 'all';
+
+        const filteredSubQs = subQs.filter((q) => {
+          if (qFilter === 'all') return true;
+          const isW = Boolean(wrongMap[q.pinKey] && !masteredSet.has(q.pinKey));
+          const isS = seenSet.has(q.pinKey) || masteredSet.has(q.pinKey) || isW;
+          if (qFilter === 'wrong') return isW;
+          if (qFilter === 'correct') return isS && !isW;
+          if (qFilter === 'unattempted') return !isS;
+          if (qFilter === 'marked') return markedSet.has(q.pinKey);
+          return true;
+        });
+
+        chartPairHtml = `
+          ${breadcrumbHtml}
+          <div class="ana-charts-row">
+            ${renderDonutSvg(sSt.correctEst, sSt.wrong, sSt.unattempted, unitLabel)}
+            <div class="ana-chart-card" style="justify-content:space-between;">
+              <div>
+                <div class="ana-chart-title">${escapeHtml(groupLabel)} · ${subQs.length} Question${subQs.length === 1 ? '' : 's'}</div>
+                <div class="ana-ch-stats" style="margin-top:8px;">
+                  <span>Total: <strong>${sSt.total}</strong></span>
+                  <span>Correct: <strong>${sSt.correctEst}</strong></span>
+                  <span class="ana-picked">Wrong: <strong>${sSt.wrong}</strong></span>
+                  <span>Unattempted: <strong>${sSt.unattempted}</strong></span>
+                  <span>Marked: <strong>${sSt.marked}</strong></span>
+                </div>
+              </div>
+              <div style="padding-top:8px;">
+                <button type="button" class="btn btn-primary" id="anaTestGroupQsBtn">Test These Questions (${subQs.length})</button>
+              </div>
+            </div>
+          </div>
+          <div class="ana-q-filters" role="tablist" aria-label="Filter questions by status">
+            ${qFilterPills.map((p) => `<button type="button" class="folder-tab ${qFilter === p.id ? 'active' : ''}" data-ana-qf="${p.id}">${p.label}</button>`).join('')}
+          </div>
+        `;
+        exploreHtml = filteredSubQs.map((q, idx) => {
+          const isWrong = Boolean(wrongMap[q.pinKey] && !masteredSet.has(q.pinKey));
+          const isSeen = seenSet.has(q.pinKey) || masteredSet.has(q.pinKey) || isWrong;
+          const isMarked = markedSet.has(q.pinKey);
+          const pickedKey = isWrong ? String(wrongMap[q.pinKey]?.[2] || '').trim().toUpperCase() : '';
+          const correctKeyRaw = String(q.correctKey || '').trim().toUpperCase();
+          const correctKey = (correctKeyRaw.match(/\b([A-D])\b/)?.[1] || correctKeyRaw.replace(/[^A-D]/g, '').slice(0, 1) || '').toUpperCase();
+          const badge = isWrong ? '<span class="ana-repeat-pill">Wrong (Last Attempt)</span>'
+            : isSeen ? '<span class="ana-ok-pill">Correct (Last Attempt)</span>'
+            : '<span class="ana-ch-pill">Unattempted</span>';
+
+          const resolvedBlk = q.rawBlock ? resolveElevateBlock(q.rawBlock).text : '';
+          const blk = resolvedBlk || q.rawBlock || '';
+          const lines = blk.split(/\r?\n/);
+          const qLines = [];
+          const options = [];
+          const expLines = [];
+          let hint = '';
+          let mode = 'meta';
+          for (const rawL of lines) {
+            const tr = rawL.trim();
+            if (/^Q(?:uestion)?\s*\d*\s*[:.\-]?\s*$/i.test(tr)) { mode = 'stem'; continue; }
+            if (/^Question\s*:/i.test(tr)) { mode = 'stem'; qLines.push(tr.replace(/^Question\s*:\s*/i, '')); continue; }
+            if (/^(?:Topic|Subtopic|Type|Difficulty|Points|FixedVars|FormulaVars|Variables)\s*:/i.test(tr)) continue;
+            const optM = tr.match(/^(?:Option([A-D])\s*:|([A-D])[):]\s*)(.+)$/i);
+            if (optM) {
+              mode = 'opt';
+              options.push({ key: (optM[1] || optM[2]).toUpperCase(), text: optM[3].trim() });
+              continue;
+            }
+            if (/^(?:Correct(?:\s*Answer)?|Answer|Ans)\s*:/i.test(tr)) { mode = 'meta'; continue; }
+            if (/^Hint\s*:/i.test(tr)) { mode = 'meta'; hint = tr.replace(/^Hint\s*:\s*/i, '').trim(); continue; }
+            if (/^Explanation\s*:/i.test(tr)) { mode = 'exp'; expLines.push(tr.replace(/^Explanation\s*:\s*/i, '').trim()); continue; }
+            if (mode === 'exp') { if (tr) expLines.push(tr); continue; }
+            if (mode === 'stem' || (!options.length && tr)) {
+              qLines.push(tr);
+            }
+          }
+          const stemText = qLines.join(' ').trim() || q.stemPreview || q.qNum;
+          const optsHtml = options.map((o) => {
+            let cls = 'qp-opt';
+            if (isWrong) {
+              if (o.key === pickedKey && o.key !== correctKey) cls += ' is-wrong';
+              if (o.key === correctKey) cls += ' is-correct';
+            } else if (isSeen && o.key === correctKey) {
+              cls += ' is-correct';
+            }
+            return `<div class="${cls}"><strong>(${escapeHtml(o.key)})</strong> <span>${parseMdSpan(o.text)}</span></div>`;
+          }).join('');
+          const solHtml = (correctKey || expLines.length || hint) ? `
+            <details class="qp-sol" ${isWrong ? 'open' : ''}>
+              <summary>Show Answer &amp; Explanation</summary>
+              <div class="qp-sol-body">
+                ${correctKey ? `<p><strong>Correct Option:</strong> ${escapeHtml(correctKey)}${pickedKey && pickedKey !== correctKey ? ` · <strong>Your Last Pick:</strong> ${escapeHtml(pickedKey)}` : ''}</p>` : ''}
+                ${hint ? `<p><strong>Hint:</strong> ${parseMdSpan(hint)}</p>` : ''}
+                ${expLines.length ? `<p><strong>Explanation:</strong> ${parseMdSpan(expLines.join(' '))}</p>` : ''}
+              </div>
+            </details>
+          ` : '';
+
+          return `
+            <div class="qp-item ana-qp-card">
+              <div class="ana-mistake-head" style="margin-bottom:8px;">
+                <span class="ana-topic-ch">${escapeHtml(q.subtopic)} · ${escapeHtml(q.file)}</span>
+                <div class="ana-mistake-badges">
+                  ${badge}
+                  ${isMarked ? '<span class="ana-mark-pill">Marked</span>' : ''}
+                  <button type="button" class="btn btn-ghost ana-master-btn" data-open-pin-rel="${escapeHtml(q.relPath)}" data-open-pin-ch="${escapeHtml(q.chFolder)}">Open</button>
+                </div>
+              </div>
+              <div class="qp-stem">
+                <span class="qp-num">Q${idx + 1}.</span>
+                <div class="qp-stmt">${parseMdSpan(stemText)}</div>
+              </div>
+              ${optsHtml ? `<div class="qp-options qp-opts-2col">${optsHtml}</div>` : ''}
+              ${solHtml}
+            </div>
+          `;
+        }).join('') || '<p class="ana-empty">No questions in this selection.</p>';
+      }
+    }
 
     const mistakesHtml = mistakes.length
       ? `
@@ -4384,64 +4781,73 @@ async function loadTestAnalyticsView(filterChapter = null, pushHash = true, rest
         }).join('')
       : '<p class="ana-empty">No tests recorded yet.</p>';
 
+    const topOverviewHtml = !drillChapter ? `
+      <div class="ana-summary-grid">
+        <div class="ana-stat-card"><strong>${totalTests}</strong><span>Tests Taken</span></div>
+        <div class="ana-stat-card"><strong>${overallAcc}%</strong><span>Test Accuracy</span></div>
+        <div class="ana-stat-card"><strong>${mistakes.length}</strong><span>Active Mistakes</span></div>
+      </div>
+      <div class="ana-controls-row">
+        <div class="folder-tabs" role="tablist">
+          <button type="button" class="folder-tab ${activeTab === 'explore' ? 'active' : ''}" data-ana-tab="explore">Explore</button>
+          <button type="button" class="folder-tab ${activeTab === 'mistakes' ? 'active' : ''}" data-ana-tab="mistakes">Mistakes (${mistakes.length})</button>
+          <button type="button" class="folder-tab ${activeTab === 'history' ? 'active' : ''}" data-ana-tab="history">History (${attempts.length})</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="anaOpenBuilderBtn">Custom Test</button>
+      </div>
+    ` : '';
+
+    const isCardGridView = (!drillChapter && activeTab === 'explore') || (drillChapter && !drillGroupVal);
     el.readerView.innerHTML = `
       <div class="ana-hub">
-        <div class="ana-summary-grid">
-          <div class="ana-stat-card"><strong>${totalTests}</strong><span>Tests Taken</span></div>
-          <div class="ana-stat-card"><strong>${overallAcc}%</strong><span>Overall Accuracy</span></div>
-          <div class="ana-stat-card"><strong>${mistakes.length}</strong><span>Active Mistakes</span></div>
-        </div>
-        <div class="ana-controls-row">
-          <div class="folder-tabs" role="tablist">
-            <button type="button" class="folder-tab ${activeTab === 'chapters' ? 'active' : ''}" data-ana-tab="chapters">Chapters</button>
-            <button type="button" class="folder-tab ${activeTab === 'topics' ? 'active' : ''}" data-ana-tab="topics">Topics</button>
-            <button type="button" class="folder-tab ${activeTab === 'mistakes' ? 'active' : ''}" data-ana-tab="mistakes">Mistakes (${mistakes.length})</button>
-            <button type="button" class="folder-tab ${activeTab === 'history' ? 'active' : ''}" data-ana-tab="history">History (${attempts.length})</button>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <select id="anaChapterSelect" class="qp-filter-select" aria-label="Filter by chapter">
-              ${chapterOptions.join('')}
-            </select>
-            <button type="button" class="btn btn-primary" id="anaOpenBuilderBtn">Custom Test</button>
-          </div>
-        </div>
-        <div class="ana-body">
-          ${activeTab === 'chapters' ? chaptersHtml : activeTab === 'topics' ? topicsHtml : activeTab === 'mistakes' ? mistakesHtml : historyHtml}
+        ${topOverviewHtml}
+        ${(!drillChapter && activeTab !== 'explore') ? '' : chartPairHtml}
+        <div class="ana-body ${isCardGridView ? 'ana-cards-grid' : ''}">
+          ${drillChapter ? exploreHtml : (activeTab === 'explore' ? exploreHtml : activeTab === 'mistakes' ? mistakesHtml : historyHtml)}
         </div>
       </div>
     `;
 
+    if (window.renderMathInElement) {
+      window.renderMathInElement(el.readerView, {
+        delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+        throwOnError: false,
+      });
+    }
+
     el.readerView.querySelectorAll('[data-ana-tab]').forEach((btn) => {
-      btn.onclick = () => {
-        activeTab = btn.dataset.anaTab;
+      btn.onclick = () => { activeTab = btn.dataset.anaTab; renderAnalytics(); };
+    });
+    el.readerView.querySelector('[data-drill-reset]')?.addEventListener('click', () => {
+      drillChapter = null; drillGroupVal = null; drillGroupLabel = null; renderAnalytics();
+    });
+    el.readerView.querySelectorAll('[data-drill-ch]').forEach((elCh) => {
+      elCh.onclick = () => { drillChapter = elCh.dataset.drillCh; drillGroupVal = null; drillGroupLabel = null; renderAnalytics(); };
+    });
+    el.readerView.querySelectorAll('[data-ana-group]').forEach((btn) => {
+      btn.onclick = () => { groupMode = btn.dataset.anaGroup; drillGroupVal = null; drillGroupLabel = null; renderAnalytics(); };
+    });
+    el.readerView.querySelectorAll('[data-drill-group]').forEach((elG) => {
+      elG.onclick = () => {
+        drillGroupVal = elG.dataset.drillGroup;
+        drillGroupLabel = elG.dataset.drillLabel || drillGroupVal;
+        qFilter = 'all';
         renderAnalytics();
+        resetContentScroll();
       };
     });
-    el.readerView.querySelectorAll('[data-ana-filter-ch]').forEach((btn) => {
-      btn.onclick = () => {
-        selectedChapterId = btn.dataset.anaFilterCh;
-        activeTab = 'topics';
-        renderAnalytics();
-      };
+    el.readerView.querySelectorAll('[data-ana-qf]').forEach((btn) => {
+      btn.onclick = () => { qFilter = btn.dataset.anaQf; renderAnalytics(); };
     });
-    el.readerView.querySelectorAll('[data-ana-custom-ch]').forEach((btn) => {
-      btn.onclick = () => loadCustomTestBuilder([btn.dataset.anaCustomCh]);
+    const matchGroup = (q, targetVal) => (
+      groupMode === 'file' ? q.relPath === targetVal : (q.subtopic || q.topic || 'General') === targetVal
+    );
+    el.readerView.querySelector('#anaTestGroupQsBtn')?.addEventListener('click', async () => {
+      const cat = await loadChapterQuestionCatalog(drillChapter);
+      launchBlocksInTestMode(cat.filter((q) => matchGroup(q, drillGroupVal)), drillGroupLabel || drillGroupVal, drillChapter);
     });
-    const chSel = el.readerView.querySelector('#anaChapterSelect');
-    if (chSel) {
-      chSel.onchange = () => {
-        selectedChapterId = chSel.value;
-        renderAnalytics();
-      };
-    }
-    const retestBtn = el.readerView.querySelector('#anaRetestAllBtn');
-    if (retestBtn) {
-      retestBtn.onclick = () => launchRetestFromPins(mistakes, 'Mistake Bank Re-Test');
-    }
-    const builderBtn = el.readerView.querySelector('#anaOpenBuilderBtn');
-    if (builderBtn) {
-      builderBtn.onclick = () => loadCustomTestBuilder(selectedChapterId !== 'all' ? [resolveChapterById(selectedChapterId)?.folder].filter(Boolean) : []);
-    }
+    el.readerView.querySelector('#anaRetestAllBtn')?.addEventListener('click', () => launchRetestFromPins(mistakes, 'Mistake Bank Re-Test'));
+    el.readerView.querySelector('#anaOpenBuilderBtn')?.addEventListener('click', () => loadCustomTestBuilder(drillChapter ? [drillChapter] : []));
     el.readerView.querySelectorAll('[data-open-pin-rel]').forEach((btn) => {
       btn.onclick = () => loadFile(btn.dataset.openPinRel, btn.dataset.openPinCh);
     });
@@ -4505,181 +4911,543 @@ async function loadCustomTestBuilder(initialChapters = [], pushHash = true, rest
   const hist = await fetchTestHistory();
   const chaptersWithQb = (state.index?.chapters || []).filter((ch) => ch.topics.some((t) => t.isQuestionBank));
   const selectedFolders = new Set(initialChapters.length ? initialChapters : (chaptersWithQb[0] ? [chaptersWithQb[0].folder] : []));
-  const selectedCats = new Set(['all']);
+  const selectedPinKeys = new Set();
+  const expandedSubKeys = new Set();
+  const filterSubtopics = new Set(); // empty = All
+  let searchQuery = '';
+  let searchTimer = null;
+  let customTitle = '';
+  let timeMode = '1m'; // '1m' | '1.5m' | '2m' | '10' | '15' | '20' | '30' | '45' | '60' | '0'
   let shuffleOn = true;
-  let maxQs = 0;
+  let newVariantOn = true;
+  let chapterMenuOpen = false;
+  let subtopicMenuOpen = false;
+  let statusMenuOpen = false;
+  let previewBlocks = null; // null = closed, array = open
 
-  const toggleCat = (cat) => {
-    if (cat === 'all') {
-      selectedCats.clear();
-      selectedCats.add('all');
-    } else {
-      selectedCats.delete('all');
-      if (selectedCats.has(cat)) selectedCats.delete(cat);
-      else selectedCats.add(cat);
-      if (selectedCats.size === 0) selectedCats.add('all');
+  const wrongSet = new Set(
+    Object.entries(hist.m || {})
+      .filter(([k, val]) => !(hist.x || []).includes(k) && Array.isArray(val) && Boolean(String(val[2] || '').trim()))
+      .map(([k]) => k)
+  );
+  const markedSet = new Set(hist.b || []);
+  const seenSet = new Set([...(hist.s || []), ...(hist.x || []), ...wrongSet]);
+
+  const buildResolvedPool = (allSelectedItems) => {
+    const pool = [...allSelectedItems];
+    if (shuffleOn) {
+      for (let k = pool.length - 1; k > 0; k--) {
+        const r = Math.floor(Math.random() * (k + 1));
+        [pool[k], pool[r]] = [pool[r], pool[k]];
+      }
     }
+    return pool.map((q) => ({
+      ...q,
+      resolvedBlock: newVariantOn && q.hasVars ? resolveElevateBlock(q.rawBlock).text : q.rawBlock,
+    }));
   };
 
-  const renderBuilder = () => {
-    const chChips = chaptersWithQb.map((ch) => {
-      const active = selectedFolders.has(ch.folder);
-      return `<button type="button" class="ctb-chip ${active ? 'active' : ''}" data-ctb-ch="${escapeHtml(ch.folder)}">${escapeHtml(ch.title)}</button>`;
+  const computeTimeMinutes = (count) => {
+    if (timeMode === '1m') return Math.max(1, count);
+    if (timeMode === '1.5m') return Math.max(1, Math.round(count * 1.5));
+    if (timeMode === '2m') return Math.max(1, count * 2);
+    const n = parseInt(timeMode, 10);
+    return Number.isFinite(n) ? n : Math.max(1, count);
+  };
+
+  const renderBuilder = async () => {
+    const catalogItems = [];
+    for (const f of selectedFolders) {
+      const cat = await loadChapterQuestionCatalog(f);
+      catalogItems.push(...cat);
+    }
+    const validPinSet = new Set(catalogItems.map((q) => q.pinKey));
+    for (const k of [...selectedPinKeys]) {
+      if (!validPinSet.has(k)) selectedPinKeys.delete(k);
+    }
+
+    // Group into Subtopic Cards (Chapter + Subtopic)
+    const subMap = new Map();
+    for (const q of catalogItems) {
+      const st = q.subtopic || q.topic || 'General';
+      const sKey = `${q.chFolder}::${st}`;
+      if (!subMap.has(sKey)) {
+        subMap.set(sKey, { key: sKey, chFolder: q.chFolder, chTitle: q.chTitle, subtopic: st, items: [] });
+      }
+      subMap.get(sKey).items.push(q);
+    }
+
+    const allSubList = [...subMap.values()];
+    const validSubNames = new Set(allSubList.map((c) => c.subtopic));
+    for (const st of [...filterSubtopics]) {
+      if (!validSubNames.has(st)) filterSubtopics.delete(st);
+    }
+
+    const qLower = searchQuery.trim().toLowerCase();
+    const subCardsList = allSubList.filter((card) => {
+      if (filterSubtopics.size > 0 && !filterSubtopics.has(card.subtopic)) return false;
+      if (!qLower) return true;
+      return card.subtopic.toLowerCase().includes(qLower)
+        || card.chTitle.toLowerCase().includes(qLower)
+        || card.items.some((q) => (q.stemPreview || '').toLowerCase().includes(qLower));
+    });
+
+    const selectedItems = catalogItems.filter((q) => selectedPinKeys.has(q.pinKey));
+    const visibleItems = subCardsList.flatMap((c) => c.items);
+    const selectedVarCount = selectedItems.filter((q) => q.hasVars).length;
+    const totalCount = selectedItems.length;
+    const calcMins = computeTimeMinutes(totalCount);
+
+    const cardsHtml = subCardsList.map((card) => {
+      const all = card.items;
+      const wrong = all.filter((q) => wrongSet.has(q.pinKey));
+      const marked = all.filter((q) => markedSet.has(q.pinKey));
+      const unattempted = all.filter((q) => !seenSet.has(q.pinKey));
+
+      const selInCard = all.filter((q) => selectedPinKeys.has(q.pinKey)).length;
+      const wrongSel = wrong.filter((q) => selectedPinKeys.has(q.pinKey)).length;
+      const markedSel = marked.filter((q) => selectedPinKeys.has(q.pinKey)).length;
+      const unattSel = unattempted.filter((q) => selectedPinKeys.has(q.pinKey)).length;
+
+      const isAll = all.length > 0 && selInCard === all.length;
+      const isAllPart = selInCard > 0 && !isAll;
+      const isWrong = wrong.length > 0 && wrongSel === wrong.length;
+      const isWrongPart = wrongSel > 0 && !isWrong;
+      const isMarked = marked.length > 0 && markedSel === marked.length;
+      const isMarkedPart = markedSel > 0 && !isMarked;
+      const isUnatt = unattempted.length > 0 && unattSel === unattempted.length;
+      const isUnattPart = unattSel > 0 && !isUnatt;
+      const isExp = expandedSubKeys.has(card.key);
+
+      const qListHtml = isExp ? `
+        <div class="ctb-q-list">
+          <div class="ctb-q-list-head">Pick Individual Questions (${selInCard}/${all.length})</div>
+          ${all.map((q) => {
+            const checked = selectedPinKeys.has(q.pinKey);
+            const qW = wrongSet.has(q.pinKey);
+            const qC = seenSet.has(q.pinKey) && !qW;
+            const qM = markedSet.has(q.pinKey);
+            let stemText = q.stemPreview || q.qNum;
+            if (q.hasVars && q.rawBlock) {
+              const rBlk = resolveElevateBlock(q.rawBlock).text || '';
+              stemText = (rBlk.match(/^Question:\s*([\s\S]*?)(?=\n(?:OptionA|Options|Type|Answer|Correct|Explanation):|\n[A-D]\))/im)?.[1]
+                || rBlk.split('\n').find((l) => l.trim() && !/^(?:Q\d+|Topic|Subtopic|Type|Difficulty|Points|FixedVars|FormulaVars|Variables):/i.test(l.trim()))
+                || stemText).trim();
+            }
+            return `
+              <div class="ctb-q-item ${checked ? 'selected' : ''}" data-ctb-q="${escapeHtml(q.pinKey)}" role="checkbox" aria-checked="${checked}" tabindex="0">
+                <span class="ctb-q-box">${checked ? '✓' : ''}</span>
+                <div class="ctb-q-body">
+                  <div class="ctb-q-meta">
+                    <span>${escapeHtml(q.qNum)}</span>
+                    ${qW ? '<span class="ana-repeat-pill">Wrong</span>' : ''}
+                    ${qC ? '<span class="ana-ok-pill">Correct</span>' : ''}
+                    ${qM ? '<span class="ana-mark-pill">Marked</span>' : ''}
+                    ${q.hasVars ? '<span class="ctb-dyn-pill">⚡ Dynamic</span>' : ''}
+                  </div>
+                  <div class="ctb-q-stem">${parseMdSpan(stemText)}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      return `
+        <div class="ctb-sub-card">
+          <div class="ctb-sub-top">
+            <div class="ctb-sub-info">
+              <div class="ctb-sub-ch">${escapeHtml(card.chTitle)}</div>
+              <div class="ctb-sub-name">${escapeHtml(card.subtopic)}</div>
+            </div>
+            <span class="ctb-sub-count ${selInCard > 0 ? 'has-sel' : ''}">${selInCard}/${all.length}</span>
+          </div>
+          <div class="ctb-sel-bar" aria-hidden="true"><span style="width:${all.length ? ((selInCard / all.length) * 100).toFixed(1) : 0}%"></span></div>
+          <div class="ctb-sub-chips">
+            <button type="button" class="ctb-cat-pill ${isAll ? 'active' : isAllPart ? 'partial' : ''}" data-ctb-subcat="all" data-ctb-subkey="${escapeHtml(card.key)}">All (${all.length})</button>
+            ${wrong.length ? `<button type="button" class="ctb-cat-pill ctb-cat-wrong ${isWrong ? 'active' : isWrongPart ? 'partial' : ''}" data-ctb-subcat="wrong" data-ctb-subkey="${escapeHtml(card.key)}">Wrong (${wrong.length})</button>` : ''}
+            ${marked.length ? `<button type="button" class="ctb-cat-pill ctb-cat-marked ${isMarked ? 'active' : isMarkedPart ? 'partial' : ''}" data-ctb-subcat="marked" data-ctb-subkey="${escapeHtml(card.key)}">Marked (${marked.length})</button>` : ''}
+            ${unattempted.length ? `<button type="button" class="ctb-cat-pill ctb-cat-unatt ${isUnatt ? 'active' : isUnattPart ? 'partial' : ''}" data-ctb-subcat="unattempted" data-ctb-subkey="${escapeHtml(card.key)}">Unattempted (${unattempted.length})</button>` : ''}
+            <button type="button" class="ctb-exp-btn" data-ctb-exp="${escapeHtml(card.key)}" title="${isExp ? 'Hide Questions' : 'Pick Questions'}" aria-expanded="${isExp}">${isExp ? '▴' : '▾'}</button>
+          </div>
+          ${qListHtml}
+        </div>
+      `;
     }).join('');
 
-    const cats = [
-      { id: 'all', label: 'All' },
-      { id: 'wrong', label: 'Wrong' },
-      { id: 'marked', label: 'Marked' },
-      { id: 'unattempted', label: 'Unattempted' },
-    ];
-    const catChips = cats.map((c) => `
-      <button type="button" class="ctb-chip ${selectedCats.has(c.id) ? 'active' : ''}" data-ctb-cat="${c.id}">${c.label}</button>
-    `).join('');
-
-    el.readerView.innerHTML = `
-      <div class="ctb-wrap">
-        <div class="ctb-section">
-          <div class="ctb-head">
-            <span>1. Select Chapters (${selectedFolders.size})</span>
-            <div class="ctb-head-actions">
-              <button type="button" class="btn btn-ghost" id="ctbSelectAllBtn">All</button>
-              <button type="button" class="btn btn-ghost" id="ctbClearAllBtn">Clear</button>
+    const previewHtml = previewBlocks ? `
+      <div class="ctb-preview-backdrop" id="ctbPreviewBackdrop">
+        <div class="ctb-preview-modal" role="dialog" aria-modal="true" aria-label="Custom Test Preview">
+          <div class="ctb-preview-head">
+            <div>
+              <div class="ctb-preview-title">${escapeHtml(customTitle.trim() || 'Custom Revision Test')}</div>
+              <div class="ctb-preview-sub">${previewBlocks.length} Questions · ${calcMins > 0 ? `${calcMins} min` : 'Untimed'}${shuffleOn ? ' · Shuffled' : ''}${newVariantOn && selectedVarCount > 0 ? ' · New Variants' : ''}</div>
+            </div>
+            <div class="ctb-preview-head-actions">
+              ${newVariantOn && selectedVarCount > 0 ? `<button type="button" class="btn btn-ghost" id="ctbRerollBtn">↻ Re-roll Variants</button>` : ''}
+              <button type="button" class="btn btn-primary" id="ctbPreviewStartBtn">Start Test</button>
+              <button type="button" class="btn btn-ghost" id="ctbPreviewCloseBtn" aria-label="Close Preview">✕</button>
             </div>
           </div>
-          <div class="ctb-chips">${chChips || '<p class="ana-empty">No Question Banks found.</p>'}</div>
-        </div>
-
-        <div class="ctb-section">
-          <div class="ctb-head"><span>2. Question Categories</span></div>
-          <div class="ctb-chips">${catChips}</div>
-        </div>
-
-        <div class="ctb-section ctb-opts-row">
-          <label class="ctb-toggle">
-            <input type="checkbox" id="ctbShuffleCb" ${shuffleOn ? 'checked' : ''} />
-            <span>Shuffle Questions</span>
-          </label>
-          <select id="ctbLimitSel" class="qp-filter-select" aria-label="Max questions">
-            <option value="0" ${maxQs === 0 ? 'selected' : ''}>Questions: All Matched</option>
-            <option value="10" ${maxQs === 10 ? 'selected' : ''}>Max: 10 Questions</option>
-            <option value="20" ${maxQs === 20 ? 'selected' : ''}>Max: 20 Questions</option>
-            <option value="30" ${maxQs === 30 ? 'selected' : ''}>Max: 30 Questions</option>
-          </select>
-          <button type="button" class="btn btn-primary" id="ctbLaunchBtn">Start Custom Test</button>
+          <div class="ctb-preview-body">
+            ${previewBlocks.map((item, idx) => {
+              const blk = item.resolvedBlock;
+              const qText = (blk.match(/^Question:\s*([\s\S]*?)(?=\n(?:OptionA|Options|Type|Answer|Correct|Explanation):|\n[A-D]\))/im)?.[1] || item.stemPreview || item.qNum).trim();
+              const opts = [];
+              for (const k of ['A', 'B', 'C', 'D']) {
+                const m = blk.match(new RegExp(`^Option${k}:\\s*(.+)$`, 'im'));
+                if (m) opts.push(`${k}) ${m[1].trim()}`);
+              }
+              return `
+                <div class="ctb-preview-q">
+                  <div class="ctb-preview-qhead">
+                    <strong>Q${idx + 1}.</strong>
+                    <span>${escapeHtml(item.chTitle)} · ${escapeHtml(item.subtopic)}</span>
+                    ${item.hasVars && newVariantOn ? '<span class="ctb-dyn-pill">⚡ Variant</span>' : ''}
+                  </div>
+                  <div class="ctb-preview-stem">${parseMdSpan(qText)}</div>
+                  ${opts.length ? `<div class="ctb-preview-opts">${opts.map((o) => `<span>${parseMdSpan(o)}</span>`).join('')}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       </div>
+    ` : '';
+
+    const selectedChLabel = selectedFolders.size === 0
+      ? 'Chapters: None'
+      : selectedFolders.size === 1
+        ? (chaptersWithQb.find((c) => selectedFolders.has(c.folder))?.title || '1 Chapter')
+        : `Chapters (${selectedFolders.size})`;
+    const uniqueSubNames = [...new Set(allSubList.map((c) => c.subtopic))];
+
+    el.readerView.innerHTML = `
+      <div class="ctb-v3-wrap">
+        <div class="ctb-toolbar">
+          <div class="ctb-status-wrap">
+            <button type="button" class="ctb-pill-btn ${selectedFolders.size ? 'has-val' : ''}" id="ctbChapterMenuBtn">${escapeHtml(selectedChLabel)} ▾</button>
+            ${chapterMenuOpen ? `
+              <div class="ctb-status-menu ctb-dropdown-wide">
+                <div class="ctb-dd-head">
+                  <span>Select Chapters (${selectedFolders.size})</span>
+                  <div class="ctb-dd-actions">
+                    <button type="button" id="ctbSelectAllBtn">All</button>
+                    <button type="button" id="ctbClearAllBtn">Clear</button>
+                  </div>
+                </div>
+                <div class="ctb-dd-list">
+                  ${chaptersWithQb.map((ch) => {
+                    const checked = selectedFolders.has(ch.folder);
+                    const qCount = ch.topics.filter((t) => t.isQuestionBank).reduce((s, t) => s + (t.questionCount || 0), 0);
+                    return `
+                      <button type="button" class="ctb-dd-item ${checked ? 'checked' : ''}" data-ctb-ch="${escapeHtml(ch.folder)}">
+                        <span class="ctb-dd-box">${checked ? '✓' : ''}</span>
+                        <span class="ctb-dd-lbl">${escapeHtml(ch.title)}</span>
+                        <span class="ctb-dd-cnt">${qCount} Qs</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="ctb-status-wrap">
+            <button type="button" class="ctb-pill-btn ${filterSubtopics.size ? 'has-val' : ''}" id="ctbSubMenuBtn">Subtopics${filterSubtopics.size ? ` (${filterSubtopics.size})` : ': All'} ▾</button>
+            ${subtopicMenuOpen ? `
+              <div class="ctb-status-menu ctb-dropdown-wide">
+                <div class="ctb-dd-head">
+                  <span>Filter Subtopics</span>
+                  <div class="ctb-dd-actions">
+                    <button type="button" id="ctbSubAllBtn">All Subtopics</button>
+                  </div>
+                </div>
+                <div class="ctb-dd-list">
+                  ${uniqueSubNames.length ? uniqueSubNames.map((st) => {
+                    const checked = filterSubtopics.has(st);
+                    const cnt = allSubList.filter((c) => c.subtopic === st).reduce((s, c) => s + c.items.length, 0);
+                    return `
+                      <button type="button" class="ctb-dd-item ${checked ? 'checked' : ''}" data-ctb-subfilter="${escapeHtml(st)}">
+                        <span class="ctb-dd-box">${checked ? '✓' : ''}</span>
+                        <span class="ctb-dd-lbl">${escapeHtml(st)}</span>
+                        <span class="ctb-dd-cnt">${cnt} Qs</span>
+                      </button>
+                    `;
+                  }).join('') : '<div class="ctb-dd-empty">Select a chapter first</div>'}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="ctb-status-wrap">
+            <button type="button" class="ctb-pill-btn" id="ctbStatusMenuBtn">Select by Status ▾</button>
+            ${statusMenuOpen ? `
+              <div class="ctb-status-menu">
+                <button type="button" data-ctb-bulk="all">Select All (${visibleItems.length})</button>
+                <button type="button" data-ctb-bulk="wrong">All Wrong (${visibleItems.filter((q) => wrongSet.has(q.pinKey)).length})</button>
+                <button type="button" data-ctb-bulk="marked">All Marked (${visibleItems.filter((q) => markedSet.has(q.pinKey)).length})</button>
+                <button type="button" data-ctb-bulk="unattempted">All Unattempted (${visibleItems.filter((q) => !seenSet.has(q.pinKey)).length})</button>
+                ${totalCount > 0 ? `<button type="button" class="ctb-bulk-clear" data-ctb-bulk="clear">Deselect All (${totalCount})</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="ctb-search-box">
+            <input type="text" id="ctbSearchInput" value="${escapeHtml(searchQuery)}" placeholder="Search subtopics or questions..." />
+            ${searchQuery ? `<button type="button" id="ctbSearchClearBtn" aria-label="Clear search">✕</button>` : ''}
+          </div>
+          ${totalCount > 0 ? `<button type="button" class="ctb-clear-sel-btn" id="ctbClearSelBtn">Clear (${totalCount})</button>` : ''}
+        </div>
+
+        <div class="ctb-sub-grid">
+          ${cardsHtml || '<p class="ana-empty">Select a chapter from the Chapters menu above to view subtopic cards.</p>'}
+        </div>
+
+        <div class="ctb-bottom-bar">
+          <div class="ctb-bottom-inputs">
+            <input type="text" id="ctbTitleInput" class="ctb-title-input" value="${escapeHtml(customTitle)}" placeholder="Test Name (optional)" />
+            <select id="ctbTimeSel" class="ctb-time-select" aria-label="Test duration">
+              <option value="1m" ${timeMode === '1m' ? 'selected' : ''}>1m/Q (${Math.max(1, totalCount)}m)</option>
+              <option value="1.5m" ${timeMode === '1.5m' ? 'selected' : ''}>1.5m/Q (${Math.max(1, Math.round(totalCount * 1.5))}m)</option>
+              <option value="2m" ${timeMode === '2m' ? 'selected' : ''}>2m/Q (${Math.max(1, totalCount * 2)}m)</option>
+              <option value="15" ${timeMode === '15' ? 'selected' : ''}>15 min</option>
+              <option value="30" ${timeMode === '30' ? 'selected' : ''}>30 min</option>
+              <option value="45" ${timeMode === '45' ? 'selected' : ''}>45 min</option>
+              <option value="60" ${timeMode === '60' ? 'selected' : ''}>60 min</option>
+              <option value="0" ${timeMode === '0' ? 'selected' : ''}>Untimed</option>
+            </select>
+            <span class="ctb-count-pill">${totalCount} Qs</span>
+          </div>
+          <div class="ctb-bottom-actions">
+            <button type="button" class="ctb-mode-pill ${shuffleOn ? 'active' : ''}" id="ctbShuffleBtn" title="Shuffle question order">Shuffle</button>
+            <button type="button" class="ctb-mode-pill ctb-var-pill ${newVariantOn ? 'active' : ''}" id="ctbVariantBtn" title="Generate fresh numerical variants for dynamic questions">⚡ Variant${selectedVarCount ? ` (${selectedVarCount})` : ''}</button>
+            <button type="button" class="btn btn-ghost" id="ctbPreviewBtn" ${totalCount === 0 ? 'disabled' : ''}>Preview</button>
+            <button type="button" class="btn btn-primary" id="ctbLaunchBtn" ${totalCount === 0 ? 'disabled' : ''}>Start (${totalCount})</button>
+          </div>
+        </div>
+      </div>
+      ${previewHtml}
     `;
 
+    if (window.renderMathInElement) {
+      window.renderMathInElement(el.readerView, {
+        delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+        throwOnError: false,
+      });
+    }
+
+    const launchResolved = (resolvedList) => {
+      if (!resolvedList.length) {
+        showToast('Select at least 1 question');
+        return;
+      }
+      const blocks = resolvedList.map((q) => `__FILE__: ${q.relPath}\n${q.resolvedBlock}`);
+      const defaultTitle = selectedFolders.size === 1
+        ? `${resolveChapterById([...selectedFolders][0].slice(0, 2))?.title || 'Chapter'} — Custom Test`
+        : `Custom Test (${selectedFolders.size} Chapters)`;
+      const titleLabel = customTitle.trim() || defaultTitle;
+      const mins = computeTimeMinutes(blocks.length);
+      state.view = 'reader';
+      state.currentPath = '__custom_test__/active';
+      state.currentChapter = [...selectedFolders][0];
+      const combinedMd = `Title: ${titleLabel}\nTime: ${mins}\n\n` + blocks.join('\n\n---\n\n');
+      state.currentContent = combinedMd;
+      renderMarkdownInto(el.readerView, combinedMd, state.currentChapter);
+      setSubpageBar({
+        title: titleLabel,
+        onBack: () => loadCustomTestBuilder([...selectedFolders], true, true),
+        showFlash: false,
+        showEdit: false,
+        showPrint: true,
+        showExport: false,
+      });
+      updateMobileNavState();
+      resetContentScroll();
+      requestAnimationFrame(() => document.getElementById('qpTestModeBtn')?.click());
+    };
+
+    el.readerView.querySelector('#ctbChapterMenuBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      chapterMenuOpen = !chapterMenuOpen;
+      subtopicMenuOpen = false;
+      statusMenuOpen = false;
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbSubMenuBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      subtopicMenuOpen = !subtopicMenuOpen;
+      chapterMenuOpen = false;
+      statusMenuOpen = false;
+      renderBuilder();
+    });
     el.readerView.querySelectorAll('[data-ctb-ch]').forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
         const f = btn.dataset.ctbCh;
         if (selectedFolders.has(f)) selectedFolders.delete(f);
         else selectedFolders.add(f);
         renderBuilder();
       };
     });
-    el.readerView.querySelector('#ctbSelectAllBtn')?.addEventListener('click', () => {
+    el.readerView.querySelector('#ctbSelectAllBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
       chaptersWithQb.forEach((c) => selectedFolders.add(c.folder));
       renderBuilder();
     });
-    el.readerView.querySelector('#ctbClearAllBtn')?.addEventListener('click', () => {
+    el.readerView.querySelector('#ctbClearAllBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
       selectedFolders.clear();
+      selectedPinKeys.clear();
       renderBuilder();
     });
-    el.readerView.querySelectorAll('[data-ctb-cat]').forEach((btn) => {
-      btn.onclick = () => {
-        toggleCat(btn.dataset.ctbCat);
+    el.readerView.querySelectorAll('[data-ctb-subfilter]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const st = btn.dataset.ctbSubfilter;
+        if (filterSubtopics.has(st)) filterSubtopics.delete(st);
+        else filterSubtopics.add(st);
         renderBuilder();
       };
     });
-    const shCb = el.readerView.querySelector('#ctbShuffleCb');
-    if (shCb) shCb.onchange = () => { shuffleOn = shCb.checked; };
-    const limSel = el.readerView.querySelector('#ctbLimitSel');
-    if (limSel) limSel.onchange = () => { maxQs = parseInt(limSel.value, 10) || 0; };
-    const launchBtn = el.readerView.querySelector('#ctbLaunchBtn');
-    if (launchBtn) {
-      launchBtn.onclick = async () => {
-        if (!selectedFolders.size) {
-          showToast('Select at least one chapter');
-          return;
+    el.readerView.querySelector('#ctbSubAllBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filterSubtopics.clear();
+      subtopicMenuOpen = false;
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbStatusMenuBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      statusMenuOpen = !statusMenuOpen;
+      chapterMenuOpen = false;
+      subtopicMenuOpen = false;
+      renderBuilder();
+    });
+    el.readerView.querySelector('.ctb-v3-wrap')?.addEventListener('click', (e) => {
+      if ((chapterMenuOpen || subtopicMenuOpen || statusMenuOpen) && !e.target.closest('.ctb-status-wrap')) {
+        chapterMenuOpen = false;
+        subtopicMenuOpen = false;
+        statusMenuOpen = false;
+        renderBuilder();
+      }
+    });
+    el.readerView.querySelectorAll('[data-ctb-bulk]').forEach((btn) => {
+      btn.onclick = () => {
+        const mode = btn.dataset.ctbBulk;
+        if (mode === 'clear') {
+          selectedPinKeys.clear();
+        } else {
+          for (const q of visibleItems) {
+            const match = mode === 'all'
+              || (mode === 'wrong' && wrongSet.has(q.pinKey))
+              || (mode === 'marked' && markedSet.has(q.pinKey))
+              || (mode === 'unattempted' && !seenSet.has(q.pinKey));
+            if (match) selectedPinKeys.add(q.pinKey);
+          }
         }
-        launchBtn.disabled = true;
-        launchBtn.textContent = 'Building...';
-        try {
-          const wrongSet = new Set(Object.keys(hist.m || {}).filter((k) => !(hist.x || []).includes(k)));
-          const markedSet = new Set(hist.b || []);
-          const seenSet = new Set(hist.s || []);
-          const useAll = selectedCats.has('all');
-          const matchedBlocks = [];
-
-          for (const folder of selectedFolders) {
-            const ch = chaptersWithQb.find((c) => c.folder === folder);
-            if (!ch) continue;
-            const chId = ch.id || folder.slice(0, 2);
-            const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
-            for (const qf of qbFiles) {
-              const md = await fetchNoteContentForExport(qf.relPath);
-              const blocks = md.split(/\n-{3,}\n/).map((b) => b.trim()).filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b));
-              blocks.forEach((blk, idx) => {
-                const qHdr = blk.match(/^Q(?:uestion)?\s*(\d+)\b/im);
-                const qNum = qHdr ? `Q${qHdr[1]}` : `Q${idx + 1}`;
-                const pinKey = `${chId}/${qf.file}#${qNum}`;
-                const ok = useAll ||
-                  (selectedCats.has('wrong') && wrongSet.has(pinKey)) ||
-                  (selectedCats.has('marked') && markedSet.has(pinKey)) ||
-                  (selectedCats.has('unattempted') && !seenSet.has(pinKey));
-                if (ok) matchedBlocks.push(`__FILE__: ${qf.relPath}\n${blk}`);
-              });
-            }
-          }
-
-          if (!matchedBlocks.length) {
-            showToast('No questions matched selected categories');
-            launchBtn.disabled = false;
-            launchBtn.textContent = 'Start Custom Test';
-            return;
-          }
-          if (shuffleOn) {
-            for (let k = matchedBlocks.length - 1; k > 0; k--) {
-              const r = Math.floor(Math.random() * (k + 1));
-              [matchedBlocks[k], matchedBlocks[r]] = [matchedBlocks[r], matchedBlocks[k]];
-            }
-          }
-          const finalBlocks = maxQs > 0 ? matchedBlocks.slice(0, maxQs) : matchedBlocks;
-          const titleLabel = selectedFolders.size === 1
-            ? `${resolveChapterById([...selectedFolders][0].slice(0, 2))?.title || 'Chapter'} — Custom Test`
-            : `Multi-Chapter Custom Test (${selectedFolders.size} Ch)`;
-          state.view = 'reader';
-          state.currentPath = '__custom_test__/active';
-          state.currentChapter = [...selectedFolders][0];
-          const combinedMd = `Title: ${titleLabel}\nTime: ${finalBlocks.length}\n\n` + finalBlocks.join('\n\n---\n\n');
-          state.currentContent = combinedMd;
-          renderMarkdownInto(el.readerView, combinedMd, state.currentChapter);
-          setSubpageBar({
-            title: titleLabel,
-            onBack: () => loadCustomTestBuilder([...selectedFolders], true, true),
-            showFlash: false,
-            showEdit: false,
-            showPrint: true,
-            showExport: false,
+        statusMenuOpen = false;
+        renderBuilder();
+      };
+    });
+    const searchInp = el.readerView.querySelector('#ctbSearchInput');
+    if (searchInp) {
+      searchInp.oninput = () => {
+        searchQuery = searchInp.value;
+        const caret = searchInp.selectionStart;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          renderBuilder().then(() => {
+            const inp2 = el.readerView.querySelector('#ctbSearchInput');
+            if (inp2) { inp2.focus(); try { inp2.setSelectionRange(caret, caret); } catch {} }
           });
-          updateMobileNavState();
-          resetContentScroll();
-          requestAnimationFrame(() => {
-            const startBtn = document.getElementById('qpTestModeBtn');
-            if (startBtn) startBtn.click();
-          });
-        } catch (err) {
-          showToast(err.message || 'Failed to build test');
-          launchBtn.disabled = false;
-          launchBtn.textContent = 'Start Custom Test';
-        }
+        }, 180);
       };
     }
+    el.readerView.querySelector('#ctbSearchClearBtn')?.addEventListener('click', () => {
+      searchQuery = '';
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbClearSelBtn')?.addEventListener('click', () => {
+      selectedPinKeys.clear();
+      renderBuilder();
+    });
+    el.readerView.querySelectorAll('[data-ctb-subcat]').forEach((btn) => {
+      btn.onclick = () => {
+        const card = subMap.get(btn.dataset.ctbSubkey);
+        if (!card) return;
+        const cat = btn.dataset.ctbSubcat;
+        const targets = card.items.filter((q) => (
+          cat === 'all'
+          || (cat === 'wrong' && wrongSet.has(q.pinKey))
+          || (cat === 'marked' && markedSet.has(q.pinKey))
+          || (cat === 'unattempted' && !seenSet.has(q.pinKey))
+        ));
+        const allPicked = targets.length > 0 && targets.every((q) => selectedPinKeys.has(q.pinKey));
+        for (const q of targets) {
+          if (allPicked) selectedPinKeys.delete(q.pinKey);
+          else selectedPinKeys.add(q.pinKey);
+        }
+        renderBuilder();
+      };
+    });
+    el.readerView.querySelectorAll('[data-ctb-exp]').forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.dataset.ctbExp;
+        if (expandedSubKeys.has(k)) expandedSubKeys.delete(k);
+        else expandedSubKeys.add(k);
+        renderBuilder();
+      };
+    });
+    el.readerView.querySelectorAll('[data-ctb-q]').forEach((itemEl) => {
+      itemEl.onclick = () => {
+        const pk = itemEl.dataset.ctbQ;
+        if (selectedPinKeys.has(pk)) selectedPinKeys.delete(pk);
+        else selectedPinKeys.add(pk);
+        renderBuilder();
+      };
+    });
+    const titleInp = el.readerView.querySelector('#ctbTitleInput');
+    if (titleInp) titleInp.oninput = () => { customTitle = titleInp.value; };
+    const timeSel = el.readerView.querySelector('#ctbTimeSel');
+    if (timeSel) timeSel.onchange = () => { timeMode = timeSel.value; };
+    el.readerView.querySelector('#ctbShuffleBtn')?.addEventListener('click', () => {
+      shuffleOn = !shuffleOn;
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbVariantBtn')?.addEventListener('click', () => {
+      newVariantOn = !newVariantOn;
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbPreviewBtn')?.addEventListener('click', () => {
+      if (!selectedItems.length) return;
+      previewBlocks = buildResolvedPool(selectedItems);
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbRerollBtn')?.addEventListener('click', () => {
+      previewBlocks = buildResolvedPool(selectedItems);
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbPreviewCloseBtn')?.addEventListener('click', () => {
+      previewBlocks = null;
+      renderBuilder();
+    });
+    el.readerView.querySelector('#ctbPreviewBackdrop')?.addEventListener('click', (e) => {
+      if (e.target.id === 'ctbPreviewBackdrop') {
+        previewBlocks = null;
+        renderBuilder();
+      }
+    });
+    el.readerView.querySelector('#ctbPreviewStartBtn')?.addEventListener('click', () => {
+      const list = previewBlocks || buildResolvedPool(selectedItems);
+      previewBlocks = null;
+      launchResolved(list);
+    });
+    el.readerView.querySelector('#ctbLaunchBtn')?.addEventListener('click', () => {
+      launchResolved(buildResolvedPool(selectedItems));
+    });
   };
 
-  renderBuilder();
+  await renderBuilder();
   setSubpageBar({
     title: 'Custom Test Builder',
     onBack: () => initialChapters[0] ? loadChapterFolder(initialChapters[0], true, 'qbank', true) : loadTestAnalyticsView(null, true, true),
