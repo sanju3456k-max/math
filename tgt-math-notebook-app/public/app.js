@@ -11,10 +11,11 @@ const state = {
   currentPath: null,
   currentChapter: null,
   currentContent: '',
+  currentUpdatedAt: '',
   activeTag: 'all',
   search: '',
   flashMode: false,
-  expandedChapters: new Set(['01-sets-and-relations']),
+  expandedChapters: new Set(),
 };
 
 const el = {
@@ -22,6 +23,7 @@ const el = {
   backdrop: document.getElementById('backdrop'),
   openSidebarBtn: document.getElementById('openSidebarBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+  homeBtn: document.getElementById('homeBtn'),
   brandHomeBtn: document.getElementById('brandHomeBtn'),
   searchInput: document.getElementById('searchInput'),
   tagFilters: document.getElementById('tagFilters'),
@@ -120,11 +122,25 @@ document.addEventListener('keydown', (e) => {
 });
 
 function updateMobileNavState() {
+  document.body.classList.toggle('is-home', state.view === 'home');
+  const isSubpage = state.view === 'reader' && !String(state.currentPath || '').startsWith('__folder__/');
+  document.body.classList.toggle('is-subpage', isSubpage);
+  const subBar = document.getElementById('subpageBar');
+  if (subBar) subBar.classList.toggle('hidden', !isSubpage);
   if (el.mobileEditBtn) el.mobileEditBtn.disabled = el.editBtn.disabled;
   if (el.mobileExportBtn) el.mobileExportBtn.disabled = el.exportBtn.disabled;
   const isChapterFile = Boolean(state.currentPath && state.currentPath.includes('/') && !state.currentPath.startsWith('__'));
   if (el.menuRenameBtn) el.menuRenameBtn.disabled = !isChapterFile;
   if (el.menuDeleteBtn) el.menuDeleteBtn.disabled = !isChapterFile;
+}
+
+function resetContentScroll() {
+  if (!el.contentArea) return;
+  el.contentArea.scrollTo({ top: 0, behavior: 'instant' });
+  el.contentArea.scrollTop = 0;
+  requestAnimationFrame(() => {
+    if (el.contentArea) el.contentArea.scrollTop = 0;
+  });
 }
 
 // Local-First Staged Images (zero upload until explicit Save)
@@ -140,6 +156,9 @@ function setCachedIndex(idx) {
   try {
     localStorage.setItem('tgt-cache:index', JSON.stringify(idx));
     if (idx?.version) localStorage.setItem('tgt-cache:version', idx.version);
+    for (const r of idx?.rootFiles || []) {
+      if (r.updatedAt) localStorage.setItem(`tgt-cache:file-meta:${r.relPath || r.file}`, String(r.updatedAt));
+    }
     for (const ch of idx?.chapters || []) {
       for (const t of ch.topics || []) {
         if (t.updatedAt) localStorage.setItem(`tgt-cache:file-meta:${t.relPath}`, String(t.updatedAt));
@@ -154,6 +173,15 @@ function invalidateChangedFiles(newIdx) {
   let changedCount = 0;
   const changedPaths = new Set();
   try {
+    for (const r of newIdx?.rootFiles || []) {
+      const rp = r.relPath || r.file;
+      const prevVer = localStorage.getItem(`tgt-cache:file-meta:${rp}`);
+      if (prevVer !== String(r.updatedAt || '')) {
+        localStorage.removeItem(`tgt-cache:file:${rp}`);
+        changedPaths.add(rp);
+        changedCount++;
+      }
+    }
     for (const ch of newIdx?.chapters || []) {
       for (const t of ch.topics || []) {
         const prevVer = localStorage.getItem(`tgt-cache:file-meta:${t.relPath}`);
@@ -415,62 +443,150 @@ function isInsideInlineMath(str, idx) {
   return count % 2 === 1;
 }
 
+function isPrimeInt(n) {
+  if (!Number.isInteger(n) || n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let d = 3; d * d <= n; d += 2) {
+    if (n % d === 0) return false;
+  }
+  return true;
+}
+
+function sampleElevateRangeSpec(rawSpec) {
+  let def = String(rawSpec || '').trim().replace(/^\[(easy|medium|average|tough|hard)\]\s*/i, '').trim();
+  if (!def) return null;
+
+  // 1. Set syntaxes: "in [2, 3, 5]", "[2, 3, 5]", "in {2, 3, 5}", "2 | 3 | 5", "2, 3, 5"
+  const inBracket = def.match(/^in\s*\[(.*)\]$/i) || def.match(/^\[(.*)\]$/);
+  const inBrace = def.match(/^in\s*\{(.*)\}$/i) || def.match(/^\{(.*)\}$/);
+  if (inBracket || inBrace) {
+    const rawList = (inBracket || inBrace)[1];
+    const items = rawList.split(/[,|]/).map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+    if (!items.length) return null;
+    const pick = items[Math.floor(Math.random() * items.length)];
+    const num = Number(pick);
+    return Number.isFinite(num) && pick !== '' ? num : pick;
+  }
+  if (def.includes('|') && !def.includes('||')) {
+    const items = def.split('|').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+    if (items.length > 1) {
+      const pick = items[Math.floor(Math.random() * items.length)];
+      const num = Number(pick);
+      return Number.isFinite(num) && pick !== '' ? num : pick;
+    }
+  }
+  if (/^[^a-zA-Z]*,/.test(def) && !/\b(?:to|by|and)\b/i.test(def)) {
+    const items = def.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+    if (items.length > 1) {
+      const pick = items[Math.floor(Math.random() * items.length)];
+      const num = Number(pick);
+      return Number.isFinite(num) && pick !== '' ? num : pick;
+    }
+  }
+
+  // 2. Parity / prime / multiple filters
+  let filter = '';
+  let multipleOf = 0;
+  if (/^prime\b/i.test(def)) { filter = 'prime'; def = def.replace(/^prime\b\s*/i, '').trim(); }
+  else if (/\bprime$/i.test(def)) { filter = 'prime'; def = def.replace(/\s*\bprime$/i, '').trim(); }
+  if (/\beven$/i.test(def)) { filter = 'even'; def = def.replace(/\s*\beven$/i, '').trim(); }
+  else if (/\bodd$/i.test(def)) { filter = 'odd'; def = def.replace(/\s*\bodd$/i, '').trim(); }
+  const multM = def.match(/\bmultiple(?:\s+of)?\s+(\d+)\s*$/i);
+  if (multM) { multipleOf = parseInt(multM[1], 10); def = def.slice(0, multM.index).trim(); }
+
+  // 3. Step / geometric step
+  let step = 1;
+  let stepMode = 'add';
+  const stepM = def.match(/\s+(?:step|by)\s+([*x/]?)(-?\d+(?:\.\d+)?)\s*$/i) || def.match(/\s+([*x/])(\d+(?:\.\d+)?)\s*$/i);
+  if (stepM) {
+    const op = (stepM[1] || '').toLowerCase();
+    const val = Number(stepM[2]);
+    if (op === '*' || op === 'x') { stepMode = 'mul'; step = val; }
+    else if (op === '/') { stepMode = 'div'; step = val; }
+    else { step = Math.abs(val) || 1; }
+    def = def.slice(0, stepM.index).trim();
+  }
+
+  // 4. Range bounds: "from A to B", "between A and B", "A..B", "A to B", "A-B"
+  const rangeM =
+    def.match(/^from\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)$/i) ||
+    def.match(/^between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)$/i) ||
+    def.match(/^(-?\d+(?:\.\d+)?)\s*(?:\.\.|to)\s*(-?\d+(?:\.\d+)?)$/i) ||
+    def.match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/);
+  if (!rangeM) return null;
+
+  const min = Number(rangeM[1]);
+  const max = Number(rangeM[2]);
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+
+  const vals = [];
+  if (stepMode === 'mul' && step > 1) {
+    for (let v = min; v <= max + 1e-9 && vals.length < 200; v *= step) vals.push(Number(v.toFixed(6)));
+  } else if (stepMode === 'div' && step > 1) {
+    for (let v = min; v >= max - 1e-9 && vals.length < 200; v /= step) vals.push(Number(v.toFixed(6)));
+  } else {
+    const lo = Math.min(min, max);
+    const hi = Math.max(min, max);
+    for (let v = lo; v <= hi + 1e-9 && vals.length < 500; v += step) vals.push(Number(v.toFixed(6)));
+  }
+
+  const filtered = vals.filter((v) => {
+    if (filter === 'even' && Math.abs(v % 2) !== 0) return false;
+    if (filter === 'odd' && Math.abs(v % 2) !== 1) return false;
+    if (filter === 'prime' && !isPrimeInt(v)) return false;
+    if (multipleOf > 0 && Math.abs(v % multipleOf) !== 0) return false;
+    return true;
+  });
+  const pool = filtered.length ? filtered : vals;
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
 function resolveElevateBlock(rawBlock) {
   const vars = {};
   let text = String(rawBlock || '');
 
-  // 1. Pre-extract constraint hints like (#k = 1..4) or (#k = 1..4 step 1)
-  text = text.replace(/\s*\(#([a-zA-Z_]\w*)\s*=\s*(-?\d+(?:\.\d+)?)\s*\.\.\s*(-?\d+(?:\.\d+)?)(?:\s+step\s+(-?\d+(?:\.\d+)?))?\)/gi, (_, name, minS, maxS, stepS) => {
-    const min = Number(minS);
-    const max = Number(maxS);
-    const step = stepS ? Number(stepS) : 1;
-    const vals = [];
-    for (let v = min; v <= max + 1e-9; v += step) vals.push(Number(v.toFixed(6)));
-    if (vals.length && vars[name] === undefined) {
-      vars[name] = vals[Math.floor(Math.random() * vals.length)];
+  // 1. Pre-extract silent definitions: {#k = 1..4}, [#k = 1..4], (#k = 1..4), {k: 1 to 5}, etc.
+  text = text.replace(/\s*\(#([a-zA-Z_]\w*)\s*[:=]\s*([^)]+)\)/gi, (full, name, spec) => {
+    const val = sampleElevateRangeSpec(spec);
+    if (val !== null) {
+      if (vars[name] === undefined) vars[name] = val;
+      return '';
     }
-    return '';
+    return full;
   });
 
-  // 2. Replace variable declarations: {v: min to max [step S] [even|odd]} and {v in {a, b, c}}
-  const replaceDecls = (s) => {
-    s = s.replace(/\{([a-zA-Z_]\w*)\s*(?:in|:)\s*\{([^}]+)\}\}/gi, (full, name, listStr) => {
-      const items = listStr.split(',').map((x) => x.trim()).filter(Boolean);
-      if (!items.length) return full;
-      if (vars[name] === undefined) {
-        const pick = items[Math.floor(Math.random() * items.length)];
-        const num = Number(pick);
-        vars[name] = Number.isFinite(num) && pick !== '' ? num : pick;
-      }
-      return String(vars[name]);
-    });
+  text = text.replace(/\s*\{#([a-zA-Z_]\w*)\s*[:=]\s*([^}]+)\}/gi, (full, name, spec) => {
+    const val = sampleElevateRangeSpec(spec);
+    if (val !== null) {
+      if (vars[name] === undefined) vars[name] = val;
+      return '';
+    }
+    return full;
+  });
 
-    s = s.replace(/\{([a-zA-Z_]\w*)\s*:\s*(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)(?:\s+step\s+(-?\d+(?:\.\d+)?))?(?:\s+(even|odd))?\}/gi, (full, name, minS, maxS, stepS, parity) => {
-      const min = Number(minS);
-      const max = Number(maxS);
-      const step = stepS ? Number(stepS) : 1;
-      if (step <= 0 || max < min) return full;
-      const vals = [];
-      for (let v = min; v <= max + 1e-9; v += step) {
-        const rounded = Number(v.toFixed(6));
-        if (parity && parity.toLowerCase() === 'even' && Math.abs(rounded % 2) !== 0) continue;
-        if (parity && parity.toLowerCase() === 'odd' && Math.abs(rounded % 2) !== 1) continue;
-        vals.push(rounded);
-      }
-      if (!vals.length) return full;
-      if (vars[name] === undefined) {
-        vars[name] = vals[Math.floor(Math.random() * vals.length)];
-      }
-      return String(vars[name]);
-    });
-    return s;
-  };
+  text = text.replace(/\s*\[#([a-zA-Z_]\w*)\s*[:=]\s*([^\]]+)\]/gi, (full, name, spec) => {
+    const val = sampleElevateRangeSpec(spec);
+    if (val !== null) {
+      if (vars[name] === undefined) vars[name] = val;
+      return '';
+    }
+    return full;
+  });
 
-  text = replaceDecls(text);
+  // 2. Replace visible inline variable declarations: {p in [2, 3, 5, 7]}, {s: 40 to 80 step 10}, etc.
+  text = text.replace(/\{([a-zA-Z_]\w*)\s*(?:[:=]\s*|\s+(?=in\s*[\[{]))((?:[^{}]|\{[^}]*\})+)\}/gi, (full, name, spec) => {
+    const val = sampleElevateRangeSpec(spec);
+    if (val !== null) {
+      if (vars[name] === undefined) vars[name] = val;
+      return String(vars[name]);
+    }
+    return full;
+  });
 
   // 3. Evaluate safe expressions inside {...} (skipping LaTeX braces like \frac{...}, ^{...}, _{...})
   const evalExpr = (expr) => {
-    const clean = expr.trim();
+    const clean = expr.trim().replace(/\^/g, '**');
     if (!clean) return null;
     if (!/^[a-zA-Z0-9_+\-*/%().,\s]+$/.test(clean)) return null;
     const fnNames = new Set(['fraction', 'gcd', 'lcm', 'sqrt', 'abs', 'pow', 'round', 'floor', 'ceil', 'min', 'max', 'factorial']);
@@ -478,7 +594,7 @@ function resolveElevateBlock(rawBlock) {
     for (const tk of tokens) {
       if (!fnNames.has(tk) && vars[tk] === undefined) return null;
     }
-    if (tokens.length === 0 && !/[+\-*/%^()]/.test(clean)) return null;
+    if (tokens.length === 0 && !/[+\-*/%()]/.test(clean)) return null;
     try {
       const argNames = [...Object.keys(vars), 'fraction', 'gcd', 'lcm', 'sqrt', 'abs', 'pow', 'round', 'floor', 'ceil', 'min', 'max', 'factorial'];
       const argVals = [
@@ -578,10 +694,14 @@ function resolveElevateBlock(rawBlock) {
         : '';
 
       let paperHasVars = false;
+      const fileSet = new Set();
       const topicSet = new Set();
       const subtopicSet = new Set();
       const buildParsedCards = (blocks) => blocks.map((rawBlock, idx) => {
-        const resolved = resolveElevateBlock(rawBlock);
+        const fileTagMatch = rawBlock.match(/^__FILE__:\s*(.+)\n/);
+        const sourceFile = fileTagMatch ? fileTagMatch[1].trim() : '';
+        const cleanRawBlock = fileTagMatch ? rawBlock.slice(fileTagMatch[0].length) : rawBlock;
+        const resolved = resolveElevateBlock(cleanRawBlock);
         if (resolved.hasVars) paperHasVars = true;
         const lines = resolved.text.split(/\r?\n/);
         let qNum = `Q${idx + 1}`;
@@ -604,7 +724,7 @@ function resolveElevateBlock(rawBlock) {
           }
           if (/^Topic:\s*/i.test(t)) { topic = t.replace(/^Topic:\s*/i, '').trim(); continue; }
           if (/^Subtopic:\s*/i.test(t)) { subtopic = t.replace(/^Subtopic:\s*/i, '').trim(); continue; }
-          if (/^Type:\s*/i.test(t)) { continue; }
+          if (/^(?:Type|Difficulty|Points|FixedVars|FormulaVars|Variables):\s*/i.test(t)) { continue; }
           if (/^Question:\s*/i.test(t)) { mode = 'question'; qTextLines.push(t.replace(/^Question:\s*/i, '').trim()); continue; }
           const optMatch = t.match(/^([A-H])[):]\s*(.+)$/);
           if (optMatch) {
@@ -623,8 +743,22 @@ function resolveElevateBlock(rawBlock) {
           else if (mode === 'question' && t) qTextLines.push(t);
         }
 
+        if (sourceFile) fileSet.add(sourceFile);
         if (topic) topicSet.add(topic);
         if (subtopic) subtopicSet.add(subtopic);
+
+        const optTextLen = (txt) => String(txt || '')
+          .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1/$2')
+          .replace(/[$\\{}]/g, '')
+          .trim().length;
+        const optLens = options.map((o) => optTextLen(o.text));
+        const maxOptLen = optLens.length ? Math.max(...optLens) : 0;
+        const totalOptLen = optLens.reduce((a, b) => a + b, 0);
+        const autoOptClass = options.length <= 4 && maxOptLen <= 12 && totalOptLen <= 38
+          ? 'qp-opts-4col'
+          : maxOptLen <= 34
+          ? 'qp-opts-2col'
+          : 'qp-opts-1col';
 
         const optsHtml = options.map((o) => `
           <button type="button" class="qp-opt" data-opt-key="${escapeHtml(o.key)}"><strong>(${escapeHtml(o.key)})</strong> <span>${parseMdSpan(o.text)}</span></button>
@@ -643,18 +777,19 @@ function resolveElevateBlock(rawBlock) {
 
         return {
           qNum,
+          sourceFile,
           topic,
           subtopic,
           correct,
-          searchText: `${qTextLines.join(' ')} ${topic} ${subtopic}`.toLowerCase(),
+          searchText: `${qTextLines.join(' ')} ${topic} ${subtopic} ${sourceFile}`.toLowerCase(),
           explanationHtml: explanation.length ? parseMdSpan(explanation.join(' ')) : '',
           html: `
-            <div class="qp-item" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}" data-correct="${escapeHtml(correct)}" data-search="${escapeHtml(`${qTextLines.join(' ')} ${topic} ${subtopic}`.toLowerCase())}">
+            <div class="qp-item" data-file="${escapeHtml(sourceFile)}" data-topic="${escapeHtml(topic)}" data-subtopic="${escapeHtml(subtopic)}" data-correct="${escapeHtml(correct)}" data-search="${escapeHtml(`${qTextLines.join(' ')} ${topic} ${subtopic} ${sourceFile}`.toLowerCase())}">
               <div class="qp-stem">
                 <span class="qp-num">${escapeHtml(qNum)}.</span>
                 <div class="qp-stmt">${parseMdSpan(qTextLines.join(' '))}</div>
               </div>
-              <div class="qp-options">${optsHtml}</div>
+              <div class="qp-options ${autoOptClass}" data-auto-layout="${autoOptClass}">${optsHtml}</div>
               ${ansBlock}
             </div>
           `,
@@ -662,7 +797,13 @@ function resolveElevateBlock(rawBlock) {
       });
 
       let parsedCards = buildParsedCards(rawBlocks);
-      const hasFilters = topicSet.size > 0 || subtopicSet.size > 0;
+      const hasFilters = fileSet.size > 1 || topicSet.size > 0 || subtopicSet.size > 0;
+      const renderChecklist = (kind, items) => [...items].map((val) => `
+        <label class="qp-check-row">
+          <input type="checkbox" class="qp-filter-cb" data-filter-kind="${kind}" value="${escapeHtml(val)}" />
+          <span>${escapeHtml(val)}</span>
+        </label>
+      `).join('');
       const controlsHtml = `
         <div class="qp-controls">
           <div class="qp-controls-left">
@@ -675,33 +816,41 @@ function resolveElevateBlock(rawBlock) {
                   <span id="qpFilterLabel">Filter</span>
                 </button>
                 <div class="qp-filter-panel hidden" id="qpFilterPanel">
+                  ${fileSet.size > 1 ? `
+                    <div class="qp-filter-group">
+                      <div class="qp-filter-title">Files (Multi-select)</div>
+                      <div class="qp-checklist">${renderChecklist('file', fileSet)}</div>
+                    </div>
+                  ` : ''}
                   ${topicSet.size > 0 ? `
                     <div class="qp-filter-group">
-                      <div class="qp-filter-title">Topic</div>
-                      <select class="qp-filter-select" id="qpTopicFilter" aria-label="Filter by Topic">
-                        <option value="">All Topics</option>
-                        ${[...topicSet].map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
-                      </select>
+                      <div class="qp-filter-title">Topics (Multi-select)</div>
+                      <div class="qp-checklist">${renderChecklist('topic', topicSet)}</div>
                     </div>
                   ` : ''}
                   ${subtopicSet.size > 0 ? `
                     <div class="qp-filter-group">
-                      <div class="qp-filter-title">Subtopic</div>
-                      <select class="qp-filter-select" id="qpSubtopicFilter" aria-label="Filter by Subtopic">
-                        <option value="">All Subtopics</option>
-                        ${[...subtopicSet].map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
-                      </select>
+                      <div class="qp-filter-title">Subtopics (Multi-select)</div>
+                      <div class="qp-checklist">${renderChecklist('subtopic', subtopicSet)}</div>
                     </div>
                   ` : ''}
-                  <button type="button" class="mini-pill" id="qpClearFilterBtn">Reset</button>
+                  <button type="button" class="mini-pill" id="qpClearFilterBtn">Reset Filters</button>
                 </div>
               </div>
             ` : ''}
           </div>
           <div class="qp-controls-right">
+            <input type="text" class="qp-title-input" id="qpPrintTitleInput" value="${escapeHtml(paperTitle)}" placeholder="Paper Title..." aria-label="Custom Print Title" title="Custom Title for Print" />
             ${paperHasVars ? `<button type="button" class="btn btn-ghost" id="qpRegenBtn" title="Generate new random variable values">New Variant</button>` : ''}
             <button type="button" class="btn btn-ghost" id="qpShuffleBtn" title="Shuffle question order">Shuffle</button>
             <button type="button" class="btn btn-ghost" id="qpToggleAllSolBtn" title="Show or hide all answers">Show Answers</button>
+            <button type="button" class="btn btn-ghost" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
+            <select class="qp-filter-select" id="qpOptLayout" aria-label="Options Layout" title="Options Grid Layout">
+              <option value="auto">Options: Auto Fit</option>
+              <option value="4col">Options: 4 in Row</option>
+              <option value="2col">Options: 2×2 Grid</option>
+              <option value="flow">Options: Consecutive</option>
+            </select>
             <select class="qp-filter-select" id="qpPrintMode" aria-label="Print Answer Key Mode" title="Print Answer Key Option">
               <option value="none">Print: Question Paper Only</option>
               <option value="key">Print: + Answer Key Table</option>
@@ -723,6 +872,18 @@ function resolveElevateBlock(rawBlock) {
           </div>
           ${introHtml ? `<div class="qp-intro">${introHtml}</div>` : ''}
           ${controlsHtml}
+          <div id="qpTestBar" class="qp-test-bar hidden">
+            <div class="qp-test-bar-info">
+              <span class="qp-test-badge">Test Mode</span>
+              <span id="qpTestAttempted">Attempted: 0 / ${parsedCards.length}</span>
+              <span id="qpTestTimer" class="qp-test-timer">00:00</span>
+            </div>
+            <div class="qp-test-bar-actions">
+              <button type="button" class="btn btn-ghost" id="qpExitTestBtn">Exit Test</button>
+              <button type="button" class="btn btn-primary" id="qpSubmitTestBtn">Submit Test</button>
+            </div>
+          </div>
+          <div id="qpTestResult" class="qp-test-result hidden"></div>
           <div class="qp-list" id="qpList">${parsedCards.map((c) => c.html).join('')}</div>
           <div class="qp-print-key hidden" id="qpPrintKey"></div>
         </div>
@@ -732,24 +893,187 @@ function resolveElevateBlock(rawBlock) {
       const filterPanel = container.querySelector('#qpFilterPanel');
       const filterLabel = container.querySelector('#qpFilterLabel');
       const searchInput = container.querySelector('#qpSearchInput');
-      const tSel = container.querySelector('#qpTopicFilter');
-      const sSel = container.querySelector('#qpSubtopicFilter');
       const clearBtn = container.querySelector('#qpClearFilterBtn');
       const countBadge = container.querySelector('#qpCountBadge');
+      const printTitleInput = container.querySelector('#qpPrintTitleInput');
+      const printTitleEl = container.querySelector('#qpPrintHeader .qp-print-title');
       const printCountEl = container.querySelector('#qpPrintCount');
       const printModeSel = container.querySelector('#qpPrintMode');
+      const optLayoutSel = container.querySelector('#qpOptLayout');
       const printKeyEl = container.querySelector('#qpPrintKey');
       const qpPrintBtn = container.querySelector('#qpPrintBtn');
       const regenBtn = container.querySelector('#qpRegenBtn');
       const shuffleBtn = container.querySelector('#qpShuffleBtn');
       const toggleAllBtn = container.querySelector('#qpToggleAllSolBtn');
+      const testModeBtn = container.querySelector('#qpTestModeBtn');
+      const testBar = container.querySelector('#qpTestBar');
+      const testAttemptedEl = container.querySelector('#qpTestAttempted');
+      const testTimerEl = container.querySelector('#qpTestTimer');
+      const submitTestBtn = container.querySelector('#qpSubmitTestBtn');
+      const exitTestBtn = container.querySelector('#qpExitTestBtn');
+      const testResultEl = container.querySelector('#qpTestResult');
+      const qpPaperEl = container.querySelector('.qp-paper');
       const qpListEl = container.querySelector('#qpList');
+
+      let testModeActive = false;
+      let testSubmitted = false;
+      let testTimerId = null;
+      let testSeconds = 0;
+
+      const formatTimer = (sec) => {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      };
+
+      const updateTestAttemptCount = () => {
+        const visibleItems = [...container.querySelectorAll('.qp-item:not(.hidden)')];
+        const attempted = visibleItems.filter((it) => it.querySelector('.qp-opt.is-selected')).length;
+        if (testAttemptedEl) testAttemptedEl.textContent = `Attempted: ${attempted} / ${visibleItems.length}`;
+      };
+
+      const stopTestTimer = () => {
+        if (testTimerId) {
+          clearInterval(testTimerId);
+          testTimerId = null;
+        }
+      };
+
+      const exitTestMode = () => {
+        stopTestTimer();
+        testModeActive = false;
+        testSubmitted = false;
+        document.body.classList.remove('is-testing');
+        if (qpPaperEl) qpPaperEl.classList.remove('in-test');
+        if (testBar) testBar.classList.add('hidden');
+        if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
+        container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
+        [filterBtn, searchInput, regenBtn, shuffleBtn, toggleAllBtn].forEach((b) => { if (b) b.disabled = false; });
+        if (testModeBtn) testModeBtn.textContent = 'Test Mode';
+      };
+
+      const startTestMode = () => {
+        const visibleItems = [...container.querySelectorAll('.qp-item:not(.hidden)')];
+        if (!visibleItems.length) {
+          showToast('No visible questions to start test');
+          return;
+        }
+        stopTestTimer();
+        testModeActive = true;
+        testSubmitted = false;
+        testSeconds = 0;
+        document.body.classList.add('is-testing');
+        container.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
+        container.querySelectorAll('.qp-sol').forEach((d) => { d.open = false; });
+        if (qpPaperEl) qpPaperEl.classList.add('in-test');
+        if (testResultEl) { testResultEl.classList.add('hidden'); testResultEl.innerHTML = ''; }
+        if (testBar) testBar.classList.remove('hidden');
+        if (submitTestBtn) submitTestBtn.classList.remove('hidden');
+        [filterBtn, searchInput, regenBtn, shuffleBtn, toggleAllBtn].forEach((b) => { if (b) b.disabled = true; });
+        if (filterPanel) filterPanel.classList.add('hidden');
+        if (testModeBtn) testModeBtn.textContent = 'Restart Test';
+        if (testTimerEl) testTimerEl.textContent = '00:00';
+        updateTestAttemptCount();
+        testTimerId = setInterval(() => {
+          testSeconds++;
+          if (testTimerEl) testTimerEl.textContent = formatTimer(testSeconds);
+        }, 1000);
+      };
+
+      const submitTestMode = () => {
+        if (!testModeActive || testSubmitted) return;
+        stopTestTimer();
+        testSubmitted = true;
+        if (qpPaperEl) qpPaperEl.classList.remove('in-test');
+        if (submitTestBtn) submitTestBtn.classList.add('hidden');
+        const visibleItems = [...container.querySelectorAll('.qp-item:not(.hidden)')];
+        let correctCount = 0;
+        let wrongCount = 0;
+        let unattemptedCount = 0;
+
+        visibleItems.forEach((item) => {
+          const correctKey = (item.dataset.correct || '').trim().toUpperCase();
+          const selectedBtn = item.querySelector('.qp-opt.is-selected');
+          const picked = selectedBtn ? (selectedBtn.dataset.optKey || '').trim().toUpperCase() : '';
+          item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected', 'is-correct', 'is-wrong'));
+          if (!picked) {
+            unattemptedCount++;
+            if (correctKey) {
+              const rightBtn = item.querySelector(`.qp-opt[data-opt-key="${correctKey}"]`);
+              if (rightBtn) rightBtn.classList.add('is-correct');
+            }
+          } else if (correctKey && picked === correctKey) {
+            correctCount++;
+            selectedBtn.classList.add('is-correct');
+          } else {
+            wrongCount++;
+            selectedBtn.classList.add('is-wrong');
+            if (correctKey) {
+              const rightBtn = item.querySelector(`.qp-opt[data-opt-key="${correctKey}"]`);
+              if (rightBtn) rightBtn.classList.add('is-correct');
+            }
+          }
+        });
+
+        const total = visibleItems.length;
+        const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+        if (testResultEl) {
+          testResultEl.innerHTML = `
+            <div class="qp-result-head">
+              <div>
+                <div class="home-kicker">Mini Test Result</div>
+                <h3>Score: ${correctCount} / ${total} (${accuracy}%) · Time ${formatTimer(testSeconds)}</h3>
+              </div>
+              <div class="qp-result-actions">
+                <button type="button" class="btn btn-ghost" id="qpRetakeTestBtn">Retake</button>
+                <button type="button" class="btn btn-primary" id="qpFinishExitBtn">Exit Test Mode</button>
+              </div>
+            </div>
+            <div class="qp-result-grid">
+              <div class="qp-result-stat stat-ok"><strong>${correctCount}</strong><span>Correct</span></div>
+              <div class="qp-result-stat stat-bad"><strong>${wrongCount}</strong><span>Wrong</span></div>
+              <div class="qp-result-stat"><strong>${unattemptedCount}</strong><span>Unattempted</span></div>
+              <div class="qp-result-stat"><strong>${accuracy}%</strong><span>Accuracy</span></div>
+            </div>
+          `;
+          testResultEl.classList.remove('hidden');
+          const retakeBtn = testResultEl.querySelector('#qpRetakeTestBtn');
+          const finishBtn = testResultEl.querySelector('#qpFinishExitBtn');
+          if (retakeBtn) retakeBtn.onclick = startTestMode;
+          if (finishBtn) finishBtn.onclick = exitTestMode;
+          testResultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      };
+
+      if (testModeBtn) testModeBtn.onclick = startTestMode;
+      if (submitTestBtn) submitTestBtn.onclick = submitTestMode;
+      if (exitTestBtn) exitTestBtn.onclick = exitTestMode;
+
+      const getSelectedFilters = () => {
+        const files = new Set();
+        const topics = new Set();
+        const subtopics = new Set();
+        container.querySelectorAll('.qp-filter-cb:checked').forEach((cb) => {
+          if (cb.dataset.filterKind === 'file') files.add(cb.value);
+          else if (cb.dataset.filterKind === 'topic') topics.add(cb.value);
+          else if (cb.dataset.filterKind === 'subtopic') subtopics.add(cb.value);
+        });
+        return { files, topics, subtopics };
+      };
 
       const wireOptionPractice = () => {
         container.querySelectorAll('.qp-item').forEach((item) => {
           const correctKey = (item.dataset.correct || '').trim().toUpperCase();
           item.querySelectorAll('.qp-opt').forEach((btn) => {
             btn.onclick = () => {
+              if (testModeActive) {
+                if (testSubmitted) return;
+                const wasSelected = btn.classList.contains('is-selected');
+                item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-selected'));
+                if (!wasSelected) btn.classList.add('is-selected');
+                updateTestAttemptCount();
+                return;
+              }
               if (!correctKey) return;
               const picked = (btn.dataset.optKey || '').trim().toUpperCase();
               item.querySelectorAll('.qp-opt').forEach((o) => o.classList.remove('is-correct', 'is-wrong'));
@@ -773,10 +1097,14 @@ function resolveElevateBlock(rawBlock) {
           printKeyEl.innerHTML = '';
           return;
         }
-        const tv = tSel ? tSel.value : '';
-        const sv = sSel ? sSel.value : '';
+        const { files, topics, subtopics } = getSelectedFilters();
         const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-        const visible = parsedCards.filter((c) => (!tv || c.topic === tv) && (!sv || c.subtopic === sv) && (!q || c.searchText.includes(q)));
+        const visible = parsedCards.filter((c) =>
+          (files.size === 0 || files.has(c.sourceFile)) &&
+          (topics.size === 0 || topics.has(c.topic)) &&
+          (subtopics.size === 0 || subtopics.has(c.subtopic)) &&
+          (!q || c.searchText.includes(q))
+        );
         const keyCells = visible.map((c) => `<div class="qp-key-cell"><strong>${escapeHtml(c.qNum)}:</strong> ${escapeHtml(c.correct || '—')}</div>`).join('');
         const expItems = modeVal === 'key-exp'
           ? `<div class="qp-key-exps"><h3>Explanations</h3>${visible.map((c) => `<div class="qp-key-exp-item"><strong>${escapeHtml(c.qNum)} (${escapeHtml(c.correct || '—')}):</strong> ${c.explanationHtml || '—'}</div>`).join('')}</div>`
@@ -787,25 +1115,44 @@ function resolveElevateBlock(rawBlock) {
           ${expItems}
         `;
         printKeyEl.classList.remove('hidden');
+        container.querySelectorAll('h1, h2, h3').forEach((h) => {
+    h.dataset.rawHeading = h.textContent.trim();
+  });
+
+  if (window.renderMathInElement) {
+          window.renderMathInElement(printKeyEl, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+            ],
+            throwOnError: false,
+          });
+        }
       };
 
+      if (printTitleInput && printTitleEl) {
+        printTitleInput.oninput = () => {
+          printTitleEl.textContent = printTitleInput.value.trim() || 'Question Paper';
+        };
+      }
+
       const applyQpFilter = () => {
-        const tv = tSel ? tSel.value : '';
-        const sv = sSel ? sSel.value : '';
+        const { files, topics, subtopics } = getSelectedFilters();
         const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
         let shown = 0;
         container.querySelectorAll('.qp-item').forEach((item) => {
-          const matchT = !tv || item.dataset.topic === tv;
-          const matchS = !sv || item.dataset.subtopic === sv;
+          const matchF = files.size === 0 || files.has(item.dataset.file || '');
+          const matchT = topics.size === 0 || topics.has(item.dataset.topic || '');
+          const matchS = subtopics.size === 0 || subtopics.has(item.dataset.subtopic || '');
           const matchQ = !q || (item.dataset.search || '').includes(q);
-          const ok = matchT && matchS && matchQ;
+          const ok = matchF && matchT && matchS && matchQ;
           item.classList.toggle('hidden', !ok);
           if (ok) shown++;
         });
         if (printCountEl) printCountEl.textContent = String(shown);
         if (countBadge) countBadge.textContent = `${shown} Question${shown === 1 ? '' : 's'}`;
         if (filterLabel) {
-          const activeCount = (tv ? 1 : 0) + (sv ? 1 : 0);
+          const activeCount = files.size + topics.size + subtopics.size;
           filterLabel.textContent = activeCount > 0 ? `Filter (${activeCount})` : 'Filter';
         }
         updatePrintKey();
@@ -819,7 +1166,11 @@ function resolveElevateBlock(rawBlock) {
           qpListEl.innerHTML = parsedCards.map((c) => c.html).join('');
           wireOptionPractice();
           applyQpFilter();
-          if (window.renderMathInElement) {
+          container.querySelectorAll('h1, h2, h3').forEach((h) => {
+    h.dataset.rawHeading = h.textContent.trim();
+  });
+
+  if (window.renderMathInElement) {
             window.renderMathInElement(qpListEl, {
               delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
               throwOnError: false,
@@ -843,7 +1194,11 @@ function resolveElevateBlock(rawBlock) {
           qpListEl.innerHTML = parsedCards.map((c) => c.html).join('');
           wireOptionPractice();
           applyQpFilter();
-          if (window.renderMathInElement) {
+          container.querySelectorAll('h1, h2, h3').forEach((h) => {
+    h.dataset.rawHeading = h.textContent.trim();
+  });
+
+  if (window.renderMathInElement) {
             window.renderMathInElement(qpListEl, {
               delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
               throwOnError: false,
@@ -865,25 +1220,47 @@ function resolveElevateBlock(rawBlock) {
       if (filterBtn && filterPanel) {
         filterBtn.onclick = (e) => {
           e.stopPropagation();
+          const willOpen = filterPanel.classList.contains('hidden');
           filterPanel.classList.toggle('hidden');
+          if (willOpen) {
+            const rect = filterBtn.getBoundingClientRect();
+            const panelW = Math.min(310, window.innerWidth - 24);
+            const leftPos = Math.max(12, Math.min(rect.left, window.innerWidth - panelW - 12));
+            const topPos = Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - 280));
+            filterPanel.style.left = `${leftPos}px`;
+            filterPanel.style.top = `${topPos}px`;
+            filterPanel.style.width = `${panelW}px`;
+          }
         };
         filterPanel.onclick = (e) => e.stopPropagation();
         document.addEventListener('click', () => filterPanel.classList.add('hidden'), { once: false });
       }
       if (searchInput) searchInput.oninput = applyQpFilter;
-      if (tSel) tSel.onchange = applyQpFilter;
-      if (sSel) sSel.onchange = applyQpFilter;
+      container.querySelectorAll('.qp-filter-cb').forEach((cb) => { cb.onchange = applyQpFilter; });
       if (clearBtn) {
         clearBtn.onclick = () => {
-          if (tSel) tSel.value = '';
-          if (sSel) sSel.value = '';
+          container.querySelectorAll('.qp-filter-cb').forEach((cb) => { cb.checked = false; });
           if (searchInput) searchInput.value = '';
           applyQpFilter();
         };
       }
+      if (optLayoutSel) {
+        optLayoutSel.onchange = () => {
+          const mode = optLayoutSel.value;
+          container.querySelectorAll('.qp-options').forEach((elOpts) => {
+            elOpts.classList.remove('qp-opts-4col', 'qp-opts-2col', 'qp-opts-1col', 'qp-opts-flow');
+            if (mode === 'auto') elOpts.classList.add(elOpts.dataset.autoLayout || 'qp-opts-2col');
+            else elOpts.classList.add(`qp-opts-${mode}`);
+          });
+        };
+      }
       if (printModeSel) printModeSel.onchange = updatePrintKey;
       if (qpPrintBtn) qpPrintBtn.onclick = () => { updatePrintKey(); window.print(); };
-      if (window.renderMathInElement) {
+      container.querySelectorAll('h1, h2, h3').forEach((h) => {
+    h.dataset.rawHeading = h.textContent.trim();
+  });
+
+  if (window.renderMathInElement) {
         window.renderMathInElement(container, {
           delimiters: [
             { left: '$$', right: '$$', display: true },
@@ -981,6 +1358,10 @@ function resolveElevateBlock(rawBlock) {
       card.appendChild(row);
     });
     next.remove();
+  });
+
+  container.querySelectorAll('h1, h2, h3').forEach((h) => {
+    h.dataset.rawHeading = h.textContent.trim();
   });
 
   if (window.renderMathInElement) {
@@ -1103,14 +1484,14 @@ function renderSidebar() {
         };
         miniBar.appendChild(tricksBtn);
 
-        const qbTopic = ch.topics.find((t) => t.isQuestionBank);
-        if (qbTopic) {
+        const qbTopics = ch.topics.filter((t) => t.isQuestionBank);
+        if (qbTopics.length > 0) {
           const qbBtn = document.createElement('button');
-          qbBtn.className = `mini-pill ${state.currentPath === qbTopic.relPath ? 'active' : ''}`;
+          qbBtn.className = `mini-pill ${state.currentPath === `__qbank__/${ch.folder}` || qbTopics.some((t) => t.relPath === state.currentPath) ? 'active' : ''}`;
           qbBtn.textContent = 'Q-Bank';
-          qbBtn.title = 'Mock Question Bank';
+          qbBtn.title = 'Chapter Question Bank Hub';
           qbBtn.onclick = () => {
-            loadFile(qbTopic.relPath, ch.folder);
+            loadChapterQbankHub(ch.folder);
             if (window.innerWidth <= 767) toggleSidebar(false);
           };
           miniBar.appendChild(qbBtn);
@@ -1188,8 +1569,132 @@ function setBreadcrumb(parts) {
   });
 }
 
+function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, showPrint = true }) {
+  if (!el.contentArea || !el.readerView) return;
+  let bar = document.getElementById('subpageBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'subpageBar';
+    bar.className = 'subpage-bar hidden';
+    el.contentArea.insertBefore(bar, el.readerView);
+  }
+  bar.innerHTML = `
+    <div class="subpage-left">
+      <button type="button" class="icon-btn" id="subpageBackBtn" title="Back" aria-label="Back">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="subpage-title" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+    </div>
+    <div class="subpage-actions">
+      ${showFlash ? `<button type="button" class="btn btn-ghost ${state.flashMode ? 'active' : ''}" id="subpageFlashBtn">Flash</button>` : ''}
+      ${showEdit ? `<button type="button" class="btn btn-ghost" id="subpageEditBtn">Edit</button>` : ''}
+      ${showPrint ? `<button type="button" class="icon-btn" id="subpagePrintBtn" title="Print" aria-label="Print"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg></button>` : ''}
+    </div>
+  `;
+  const backBtn = bar.querySelector('#subpageBackBtn');
+  if (backBtn) backBtn.onclick = onBack;
+  const fBtn = bar.querySelector('#subpageFlashBtn');
+  if (fBtn) fBtn.onclick = () => { el.flashModeBtn.click(); fBtn.classList.toggle('active', state.flashMode); };
+  const eBtn = bar.querySelector('#subpageEditBtn');
+  if (eBtn) eBtn.onclick = () => openEditor();
+  const pBtn = bar.querySelector('#subpagePrintBtn');
+  if (pBtn) pBtn.onclick = () => window.print();
+}
+
+function loadGlobalSyllabusIndex(pushHash = true) {
+  const chapters = state.index?.chapters || [];
+  state.view = 'reader';
+  state.currentPath = 'syllabus-index.md';
+  state.currentChapter = null;
+  state.currentContent = '';
+
+  if (pushHash) setAppHash('#file=syllabus-index.md');
+  setBreadcrumb([{ label: 'Home', home: true }, { label: 'Live Syllabus Index' }]);
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = true;
+  document.body.classList.remove('is-editing', 'is-qbank', 'is-testing');
+  el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+
+  const totalTopics = chapters.reduce((s, c) => s + c.topics.length, 0);
+  const totalSubs = chapters.reduce((s, c) => s + c.topics.reduce((a, t) => a + (t.headings?.length || 0), 0), 0);
+
+  const cardsHtml = chapters.map((ch) => {
+    const topicsHtml = ch.topics.map((t) => {
+      const subs = (t.headings || []).map((h) => `
+        <button type="button" class="map-sub-chip ${h.level === 3 ? 'is-h3' : ''}" data-rel="${escapeHtml(t.relPath)}" data-ch="${escapeHtml(ch.folder)}" data-head="${escapeHtml(h.text)}">${escapeHtml(h.text.replace(/`[^`]+`/g, '').trim())}</button>
+      `).join('');
+      return `
+        <div class="map-topic-block">
+          <button type="button" class="map-topic-row" data-rel="${escapeHtml(t.relPath)}" data-ch="${escapeHtml(ch.folder)}">
+            <span class="map-topic-name">${escapeHtml(t.title)}</span>
+            <span class="map-topic-meta">${(t.headings || []).length} →</span>
+          </button>
+          ${subs ? `<div class="map-sub-chips">${subs}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+    return `
+      <section class="map-chapter-card">
+        <button type="button" class="map-chapter-head" data-open-ch-folder="${escapeHtml(ch.folder)}">
+          <span><strong>Ch ${escapeHtml(ch.id)}</strong> · ${escapeHtml(ch.title)}</span>
+          <span class="map-topic-meta">${ch.topics.length} files →</span>
+        </button>
+        <div class="map-chapter-body">${topicsHtml || '<p style="color:var(--muted);margin:0;">No files yet.</p>'}</div>
+      </section>
+    `;
+  }).join('');
+
+  el.readerView.innerHTML = `
+    <div class="map-toolbar">
+      <div class="map-stats">${chapters.length} Chapters · ${totalTopics} Files · ${totalSubs} Subtopics</div>
+      <div class="map-toolbar-actions">
+        <input type="search" id="liveIndexSearch" class="qp-search-input" placeholder="Search chapters, topics, subtopics..." />
+        <button type="button" class="btn btn-ghost" id="openRawSyllabusBtn">Raw Notes</button>
+      </div>
+    </div>
+    <div id="liveIndexBody" class="map-grid">${cardsHtml}</div>
+  `;
+
+  el.readerView.querySelectorAll('[data-open-ch-folder]').forEach((h) => {
+    h.onclick = () => loadChapterFolder(h.dataset.openChFolder);
+  });
+  el.readerView.querySelectorAll('.map-topic-row, .map-sub-chip').forEach((btn) => {
+    btn.onclick = () => loadFile(btn.dataset.rel, btn.dataset.ch, btn.dataset.head || null);
+  });
+  const rawBtn = document.getElementById('openRawSyllabusBtn');
+  if (rawBtn) rawBtn.onclick = () => loadFile('syllabus-index.md', null, null, true, true);
+  const searchEl = document.getElementById('liveIndexSearch');
+  if (searchEl) {
+    searchEl.oninput = () => {
+      const q = searchEl.value.trim().toLowerCase();
+      el.readerView.querySelectorAll('#liveIndexBody > section').forEach((sec) => {
+        sec.classList.toggle('hidden', q && !sec.textContent.toLowerCase().includes(q));
+      });
+    };
+  }
+  setSubpageBar({
+    title: 'Master Syllabus Index',
+    onBack: () => showHome(true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+  });
+  renderSidebar();
+  updateMobileNavState();
+  resetContentScroll();
+}
+
 async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true, forceRefresh = false) {
+  if (relPath === 'syllabus-index.md' && !forceRefresh && state.index) {
+    loadGlobalSyllabusIndex(pushHash);
+    return;
+  }
   let content = !forceRefresh ? getCachedFile(relPath) : null;
+  let updatedAt = '';
+  try { updatedAt = localStorage.getItem(`tgt-cache:file-meta:${relPath}`) || ''; } catch {}
   if (content === null) {
     const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`);
     const data = await res.json();
@@ -1198,14 +1703,21 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
       return;
     }
     content = data.content;
+    updatedAt = data.updatedAt || updatedAt;
     setCachedFile(relPath, content);
+    if (updatedAt) {
+      try { localStorage.setItem(`tgt-cache:file-meta:${relPath}`, String(updatedAt)); } catch {}
+    }
   }
-  const data = { content };
+  const data = { content, updatedAt };
 
   state.view = 'reader';
   state.currentPath = relPath;
   state.currentChapter = chapterFolder || (relPath.includes('/') ? relPath.split('/')[0] : null);
-  state.currentContent = data.content;
+  state.currentUpdatedAt = data.updatedAt || '';
+  state.currentContent = String(data.content || '')
+    .replace(/^#\s+[^\n]*All Tricks[^\n]*\n+(?:>\s*[^\n]*\n+)*(?:---\s*\n+)?/i, '')
+    .trim();
 
   const titleMatch = data.content.match(/^#\s+(.+)$/m);
   const docTitle = titleMatch ? titleMatch[1].trim() : relPath;
@@ -1218,10 +1730,7 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
   } catch {}
 
   if (pushHash) {
-    const targetHash = `#file=${encodeURIComponent(relPath)}`;
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    }
+    setAppHash(`#file=${encodeURIComponent(relPath)}`);
   }
 
   const activeCh = state.currentChapter
@@ -1239,23 +1748,40 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
   el.editBtn.disabled = false;
   el.exportBtn.disabled = !state.currentChapter;
 
-  document.body.classList.remove('is-editing');
+  document.body.classList.remove('is-editing', 'is-testing');
   el.contentArea.classList.remove('editing-mode');
   if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
   renderMarkdownInto(el.readerView, state.currentContent, state.currentChapter);
+  const isQbFile = relPath.endsWith('99-question-bank.md') || /question-bank|qbank|mock-test/i.test(relPath);
+  const fileTitleMeta = state.currentContent.match(/^\s*Title\s*:\s*(.+)$/im)?.[1]?.trim();
+  const subTitle = fileTitleMeta || cleanDocTitle;
+  setSubpageBar({
+    title: subTitle,
+    onBack: () => activeCh ? loadChapterFolder(activeCh.folder, true, isQbFile ? 'qbank' : 'notes') : showHome(true),
+    showFlash: !isQbFile && Boolean(activeCh),
+    showEdit: true,
+    showPrint: true,
+  });
   renderSidebar();
 
   if (scrollHeading) {
-    const cleanTarget = scrollHeading.replace(/`[^`]+`/g, '').trim().toLowerCase();
-    const targetEl = [...el.readerView.querySelectorAll('h2, h3')].find((h) =>
-      h.textContent.toLowerCase().includes(cleanTarget)
-    );
-    if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const norm = (s) => String(s || '').replace(/`[^`]+`/g, '').replace(/[*_$\\{}]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const cleanTarget = norm(scrollHeading);
+    const headings = [...el.readerView.querySelectorAll('h1, h2, h3')];
+    const targetEl =
+      headings.find((h) => norm(h.dataset.rawHeading || h.textContent) === cleanTarget) ||
+      headings.find((h) => norm(h.dataset.rawHeading || h.textContent).includes(cleanTarget)) ||
+      headings.find((h) => cleanTarget.includes(norm(h.dataset.rawHeading || h.textContent)));
+    if (targetEl) {
+      requestAnimationFrame(() => {
+        setTimeout(() => targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+      });
+    }
   } else {
-    el.contentArea.scrollTop = 0;
+    resetContentScroll();
   }
   updateMobileNavState();
 }
@@ -1275,56 +1801,38 @@ function loadChapterIndex(chapterFolder) {
   ]);
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
-  document.body.classList.remove('is-editing');
+  document.body.classList.remove('is-editing', 'is-testing');
   el.contentArea.classList.remove('editing-mode');
   if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
   const nonFlash = ch.topics.filter((t) => !t.isFlashTable);
-  const html = [
-    `<h1>${ch.id} — ${ch.title} (Chapter Index)</h1>`,
-    `<blockquote>Click any topic or subtopic below to jump straight to it.</blockquote>`,
-  ];
+  const html = [];
 
   if (nonFlash.length === 0) {
-    html.push(`<p>No topic files in this chapter yet. Use <strong>+ New Topic</strong> in the sidebar to add one.</p>`);
+    html.push(`<p style="color:var(--muted);">No topic files in this chapter yet. Use <strong>+ New</strong> in the folder view to add one.</p>`);
   } else {
-    html.push(`<div class="chapter-index-list">`);
+    html.push(`<div class="map-grid">`);
     for (const topic of nonFlash) {
-      html.push(`<div class="index-topic-card">`);
-      html.push(`<button class="index-topic-link" data-rel="${topic.relPath}">${topic.title}</button>`);
-      const subs = topic.headings.filter((h) => h.text !== 'Quick-Recall Table (See X → Do Y)');
-      const coreSubs = subs.filter((h) => !/^Trick/i.test(h.text));
-      const trickSubs = subs.filter((h) => /^Trick\s+\d/i.test(h.text));
-
-      if (coreSubs.length > 0) {
-        html.push(`<div class="index-section-label">Subtopics &amp; Patterns</div>`);
-        html.push(`<ul class="index-sublist">`);
-        for (const h of coreSubs) {
-          const cls = h.level === 2 ? 'index-h2' : 'index-h3';
-          html.push(`<li class="${cls}"><button class="index-sub-link" data-rel="${topic.relPath}" data-heading="${h.text.replace(/"/g, '&quot;')}">${h.text}</button></li>`);
-        }
-        html.push(`</ul>`);
-      }
-
-      if (trickSubs.length > 0) {
-        html.push(`<div class="index-section-label">Tricks &amp; Shortcuts</div>`);
-        html.push(`<ul class="index-sublist">`);
-        for (const h of trickSubs) {
-          html.push(`<li class="index-h3"><button class="index-sub-link" data-rel="${topic.relPath}" data-heading="${h.text.replace(/"/g, '&quot;')}">${h.text}</button></li>`);
-        }
-        html.push(`</ul>`);
-      }
-      html.push(`</div>`);
+      const subs = (topic.headings || []).map((h) => `
+        <button type="button" class="map-sub-chip ${h.level === 3 ? 'is-h3' : ''}" data-rel="${escapeHtml(topic.relPath)}" data-heading="${escapeHtml(h.text)}">${escapeHtml(h.text.replace(/`[^`]+`/g, '').trim())}</button>
+      `).join('');
+      html.push(`
+        <div class="map-chapter-card">
+          <button type="button" class="map-chapter-head" data-rel="${escapeHtml(topic.relPath)}">
+            <span>${escapeHtml(topic.title)}</span>
+            <span class="map-topic-meta">${(topic.headings || []).length} subtopics →</span>
+          </button>
+          ${subs ? `<div class="map-chapter-body"><div class="map-sub-chips">${subs}</div></div>` : ''}
+        </div>
+      `);
     }
     html.push(`</div>`);
   }
 
   el.readerView.innerHTML = html.join('');
-  el.readerView.querySelectorAll('.index-sub-link').forEach((btn) => {
-    btn.innerHTML = btn.textContent.replace(/`(#[^`]+)`/g, '<span class="badge-tag">$1</span>');
-  });
+
   if (window.renderMathInElement) {
     window.renderMathInElement(el.readerView, {
       delimiters: [
@@ -1334,14 +1842,23 @@ function loadChapterIndex(chapterFolder) {
       throwOnError: false,
     });
   }
-  el.readerView.querySelectorAll('.index-topic-link').forEach((btn) => {
+  el.readerView.querySelectorAll('.map-chapter-head[data-rel]').forEach((btn) => {
     btn.onclick = () => loadFile(btn.dataset.rel, chapterFolder);
   });
-  el.readerView.querySelectorAll('.index-sub-link').forEach((btn) => {
+  el.readerView.querySelectorAll('.map-sub-chip[data-rel]').forEach((btn) => {
     btn.onclick = () => loadFile(btn.dataset.rel, chapterFolder, btn.dataset.heading);
   });
 
+  setSubpageBar({
+    title: `Ch ${ch.id} — Map`,
+    onBack: () => loadChapterFolder(ch.folder, true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+  });
   renderSidebar();
+  updateMobileNavState();
+  resetContentScroll();
 }
 
 async function loadChapterTricks(chapterFolder) {
@@ -1355,7 +1872,9 @@ async function loadChapterTricks(chapterFolder) {
   state.view = 'reader';
   state.currentPath = `__tricks__/${chapterFolder}`;
   state.currentChapter = chapterFolder;
-  state.currentContent = data.content;
+  state.currentContent = String(data.content || '')
+    .replace(/^#\s+[^\n]*All Tricks[^\n]*\n+(?:>\s*[^\n]*\n+)*(?:---\s*\n+)?/i, '')
+    .trim();
 
   const chObj = state.index?.chapters?.find((c) => c.folder === chapterFolder);
   setBreadcrumb([
@@ -1370,8 +1889,16 @@ async function loadChapterTricks(chapterFolder) {
   el.readerView.classList.remove('hidden');
 
   renderMarkdownInto(el.readerView, state.currentContent, state.currentChapter);
+  setSubpageBar({
+    title: chObj ? `Ch ${chObj.id} — Tricks (${data.totalTricks})` : `Tricks (${data.totalTricks})`,
+    onBack: () => loadChapterFolder(chapterFolder, true),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+  });
   renderSidebar();
   updateMobileNavState();
+  resetContentScroll();
 }
 
 function populateModalSelectors() {
@@ -1415,14 +1942,16 @@ el.searchInput.oninput = (e) => {
   renderSidebar();
 };
 
-el.tagFilters.onclick = (e) => {
-  const btn = e.target.closest('.tag-pill');
-  if (!btn) return;
-  el.tagFilters.querySelectorAll('.tag-pill').forEach((p) => p.classList.remove('active'));
-  btn.classList.add('active');
-  state.activeTag = btn.dataset.tag;
-  renderSidebar();
-};
+if (el.tagFilters) {
+  el.tagFilters.onclick = (e) => {
+    const btn = e.target.closest('.tag-pill');
+    if (!btn) return;
+    el.tagFilters.querySelectorAll('.tag-pill').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    state.activeTag = btn.dataset.tag;
+    renderSidebar();
+  };
+}
 
 document.querySelectorAll('.doc-link[data-path]').forEach((btn) => {
   btn.onclick = () => {
@@ -1585,10 +2114,15 @@ function openEditor() {
   let initialText = state.currentContent;
   try {
     const draft = localStorage.getItem(`tgt-draft:${state.currentPath}`);
+    const draftBase = localStorage.getItem(`tgt-draft-base:${state.currentPath}`) || '';
     if (draft !== null && draft !== state.currentContent) {
-      initialText = draft;
-      showToast('Restored unsaved local draft');
+      const isStale = draftBase && state.currentUpdatedAt && draftBase !== state.currentUpdatedAt;
+      if (!isStale || confirm('This file was updated on the server since your unsaved draft was created.\n\nClick OK to restore your older draft, or Cancel to edit the latest server version.')) {
+        initialText = draft;
+        showToast('Restored unsaved local draft');
+      }
     }
+    localStorage.setItem(`tgt-draft-base:${state.currentPath}`, state.currentUpdatedAt || '');
   } catch {}
   getFileHistory(state.currentPath, initialText);
   el.editorTextarea.value = initialText;
@@ -1733,7 +2267,7 @@ if (el.readerView && el.imgLightbox && el.lightboxBody) {
 el.cancelEditBtn.onclick = () => {
   clearTimeout(historyDebounceTimer);
   try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
-  document.body.classList.remove('is-editing');
+  document.body.classList.remove('is-editing', 'is-testing');
   el.contentArea.classList.remove('editing-mode');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
@@ -1768,19 +2302,60 @@ el.saveEditBtn.onclick = async () => {
     el.editorTextarea.value = content;
     recordEditSnapshot(state.currentPath, content);
 
-    const res = await fetch('/api/file', {
+    let res = await fetch('/api/file', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: state.currentPath, content }),
+      body: JSON.stringify({
+        path: state.currentPath,
+        content,
+        expectedUpdatedAt: state.currentUpdatedAt || '',
+      }),
     });
-    const data = await res.json();
+    let data = await res.json();
+    if (res.status === 409 && data.conflict) {
+      const overwrite = confirm(
+        'Conflict detected: this file was modified on another device while you were editing.\n\nClick OK to overwrite the server with your changes, or Cancel to keep your local draft and load the latest server version.'
+      );
+      if (overwrite) {
+        res = await fetch('/api/file', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: state.currentPath, content, forceOverwrite: true }),
+        });
+        data = await res.json();
+      } else {
+        if (typeof data.serverContent === 'string') {
+          state.currentContent = data.serverContent;
+          state.currentUpdatedAt = data.serverUpdatedAt || '';
+          setCachedFile(state.currentPath, data.serverContent);
+          if (state.currentUpdatedAt) {
+            try { localStorage.setItem(`tgt-cache:file-meta:${state.currentPath}`, String(state.currentUpdatedAt)); } catch {}
+          }
+          document.body.classList.remove('is-editing');
+          el.contentArea.classList.remove('editing-mode');
+          el.editorView.classList.add('hidden');
+          el.readerView.classList.remove('hidden');
+          renderMarkdownInto(el.readerView, state.currentContent, state.currentChapter);
+          updateMobileNavState();
+        }
+        showToast('Loaded latest server version (your draft is preserved locally)');
+        return;
+      }
+    }
     if (!res.ok || !data.ok) {
       throw new Error(data.error || 'Failed to save file');
     }
 
-    try { localStorage.removeItem(`tgt-draft:${state.currentPath}`); } catch {}
+    try {
+      localStorage.removeItem(`tgt-draft:${state.currentPath}`);
+      localStorage.removeItem(`tgt-draft-base:${state.currentPath}`);
+    } catch {}
     const savedContent = typeof data.content === 'string' ? data.content : content;
     state.currentContent = savedContent;
+    if (data.updatedAt) {
+      state.currentUpdatedAt = data.updatedAt;
+      try { localStorage.setItem(`tgt-cache:file-meta:${state.currentPath}`, String(data.updatedAt)); } catch {}
+    }
     el.editorTextarea.value = savedContent;
     if (data.index) {
       state.index = data.index;
@@ -1788,7 +2363,7 @@ el.saveEditBtn.onclick = async () => {
     }
     setCachedFile(state.currentPath, savedContent);
 
-    document.body.classList.remove('is-editing');
+    document.body.classList.remove('is-editing', 'is-testing');
     el.contentArea.classList.remove('editing-mode');
     el.editorView.classList.add('hidden');
     if (el.homeView) el.homeView.classList.add('hidden');
@@ -1870,6 +2445,7 @@ if (el.menuSyncBtn) {
     try {
       const res = await fetch('/api/index');
       const idx = await res.json();
+      invalidateChangedFiles(idx);
       state.index = idx;
       setCachedIndex(idx);
       renderSidebar();
@@ -1924,10 +2500,11 @@ el.patternForm.onsubmit = async (e) => {
   const data = await res.json();
   if (data.ok) {
     state.index = data.index;
+    setCachedIndex(data.index);
     el.patternModal.classList.add('hidden');
     el.patternForm.reset();
     document.getElementById('modalTags').value = '#10sec #revise';
-    await loadFile(data.path);
+    await loadFile(data.path, null, null, true, true);
     showToast('Pattern saved (Zero-Rewrite)');
   } else {
     showToast(data.error || 'Failed to save pattern');
@@ -2007,7 +2584,7 @@ function renderHome() {
                 <button class="card-link-inline" data-open-index="${escapeHtml(ch.folder)}">Index</button>
                 <button class="card-link-inline" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
                 ${compactTopic ? `<button class="card-link-inline" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
-                ${qbankTopic ? `<button class="card-link-inline" data-open-file="${escapeHtml(qbankTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
+                ${qbankTopic ? `<button class="card-link-inline" data-open-qbank="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
               </div>
             </div>
           `;
@@ -2027,48 +2604,33 @@ function renderHome() {
     .join('');
 
   el.homeView.innerHTML = `
-    <div class="home-hero">
+    <div class="home-hero home-hero-compact">
       <div class="home-hero-text">
         <div class="home-kicker">Master Cadre Mathematics</div>
         <h1>TGT Math Notebook</h1>
-        <p>Systematic revision workspace with Quick-Recall tables, zero-rewrite notes, diagrams, tricks &amp; question banks.</p>
       </div>
-      <div class="home-stats">
-        <div class="stat-pill"><strong>${chapters.length}</strong><span>Chapters</span></div>
-        <div class="stat-pill"><strong>${totalTopics}</strong><span>Study Files</span></div>
-        <div class="stat-pill"><strong>${totalQbanks}</strong><span>Q-Banks</span></div>
-      </div>
+      <div class="home-meta-inline">${chapters.length} Chapters · ${totalTopics} Files · ${totalQbanks} Q-Banks</div>
     </div>
 
-    <div class="home-quick-grid">
-      <button class="quick-card quick-card-primary" data-open-file="${escapeHtml(lastRead.path)}" data-chapter="${escapeHtml(lastRead.chapter || '')}">
+    <button class="quick-card quick-card-primary home-continue-card" data-open-file="${escapeHtml(lastRead.path)}" data-chapter="${escapeHtml(lastRead.chapter || '')}">
+      <div class="home-continue-top">
         <span class="quick-card-label">Continue Studying</span>
-        <strong class="quick-card-title">${escapeHtml(lastRead.title)}</strong>
-        <span class="quick-card-sub">Resume where you left off →</span>
-      </button>
-      <button class="quick-card" data-open-file="syllabus-index.md" data-chapter="">
-        <span class="quick-card-label">Master Map</span>
-        <strong class="quick-card-title">Syllabus Index</strong>
-        <span class="quick-card-sub">All 28 chapters overview</span>
-      </button>
-      <button class="quick-card" data-open-file="revision-queue.md" data-chapter="">
-        <span class="quick-card-label">Spaced Repetition</span>
-        <strong class="quick-card-title">Revision Queue</strong>
-        <span class="quick-card-sub">Daily &amp; weekly targets</span>
-      </button>
-      <button class="quick-card" id="homeNewChapterBtn">
-        <span class="quick-card-label">Expand Notebook</span>
-        <strong class="quick-card-title">+ New Chapter</strong>
-        <span class="quick-card-sub">Create structured folder</span>
-      </button>
-    </div>
+        <span class="quick-card-sub">Resume →</span>
+      </div>
+      <strong class="quick-card-title">${escapeHtml(lastRead.title)}</strong>
+    </button>
 
-    <div class="home-tags-row">
-      <span class="home-tags-label">Filter by tag:</span>
-      <button class="tag-pill" data-home-tag="#10sec">#10sec</button>
-      <button class="tag-pill" data-home-tag="#trap">#trap</button>
-      <button class="tag-pill" data-home-tag="#high-yield">#high-yield</button>
-      <button class="tag-pill" data-home-tag="#revise">#revise</button>
+    <div class="home-search-sticky">
+      <div class="home-search-row">
+        <div class="sidebar-search-wrap home-search-flex">
+          <svg class="sidebar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="homeSearchInput" type="search" placeholder="Search chapters..." autocomplete="off" />
+        </div>
+        <button type="button" class="btn btn-primary home-new-ch-btn" id="homeNewChapterBtn" title="Add New Chapter" aria-label="New Chapter">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>New</span>
+        </button>
+      </div>
     </div>
 
     ${clustersHtml}
@@ -2095,16 +2657,38 @@ function renderHome() {
     btn.onclick = () => loadChapterTricks(btn.dataset.openTricks);
   });
 
+  el.homeView.querySelectorAll('[data-open-qbank]').forEach((btn) => {
+    btn.onclick = () => loadChapterQbankHub(btn.dataset.openQbank);
+  });
+
   const homeNewBtn = document.getElementById('homeNewChapterBtn');
   if (homeNewBtn) homeNewBtn.onclick = () => el.newChapterBtn.click();
+
+  const homeSearchEl = document.getElementById('homeSearchInput');
+  if (homeSearchEl) {
+    homeSearchEl.oninput = () => {
+      const q = homeSearchEl.value.trim().toLowerCase();
+      el.homeView.querySelectorAll('.cluster-section').forEach((sec) => {
+        let visibleInCluster = 0;
+        sec.querySelectorAll('.chapter-card').forEach((card) => {
+          const match = !q || card.textContent.toLowerCase().includes(q);
+          card.classList.toggle('hidden', !match);
+          if (match) visibleInCluster++;
+        });
+        sec.classList.toggle('hidden', visibleInCluster === 0);
+      });
+    };
+  }
 
   el.homeView.querySelectorAll('[data-home-tag]').forEach((btn) => {
     btn.onclick = () => {
       const tag = btn.dataset.homeTag;
       state.activeTag = tag;
-      el.tagFilters.querySelectorAll('.tag-pill').forEach((p) => {
-        p.classList.toggle('active', p.dataset.tag === tag);
-      });
+      if (el.tagFilters) {
+        el.tagFilters.querySelectorAll('.tag-pill').forEach((p) => {
+          p.classList.toggle('active', p.dataset.tag === tag);
+        });
+      }
       renderSidebar();
       if (window.innerWidth <= 767) toggleSidebar(true);
       else {
@@ -2116,7 +2700,7 @@ function renderHome() {
   });
 }
 
-function loadChapterFolder(chapterFolder, pushHash = true) {
+function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes') {
   const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
   if (!ch) return;
 
@@ -2125,10 +2709,7 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
   state.currentChapter = chapterFolder;
   state.currentContent = '';
 
-  if (pushHash) {
-    const targetHash = `#folder=${encodeURIComponent(chapterFolder)}`;
-    if (window.location.hash !== targetHash) window.location.hash = targetHash;
-  }
+  if (pushHash) setAppHash(`#folder=${encodeURIComponent(chapterFolder)}`);
 
   setBreadcrumb([
     { label: 'Home', home: true },
@@ -2136,40 +2717,228 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
   ]);
   el.editBtn.disabled = true;
   el.exportBtn.disabled = false;
-  document.body.classList.remove('is-editing', 'is-qbank');
+  document.body.classList.remove('is-editing', 'is-qbank', 'is-testing');
   el.contentArea.classList.remove('editing-mode');
   if (el.homeView) el.homeView.classList.add('hidden');
   el.editorView.classList.add('hidden');
   el.readerView.classList.remove('hidden');
 
-  const itemsHtml = ch.topics.map((t) => {
-    const typeInfo = t.isFlashTable
-      ? { cls: 'folder-type-flash', label: '⚡ Flash Table' }
-      : t.isQuestionBank
-      ? { cls: 'folder-type-qbank', label: '📝 Question Bank' }
-      : /compact/i.test(t.file)
-      ? { cls: 'folder-type-compact', label: '📦 Compact Revision' }
-      : { cls: 'folder-type-topic', label: '📄 Topic Note' };
+  const noteTopics = ch.topics.filter((t) => !t.isQuestionBank);
+  const qbankTopics = ch.topics.filter((t) => t.isQuestionBank);
+
+  const renderFolderCards = (items, isQbankTab) => items.map((t) => {
     const subCount = (t.headings || []).length;
-    const tagsHtml = (t.tags || []).slice(0, 3).map((tag) => `<span class="badge-tag">${escapeHtml(tag)}</span>`).join('');
+    const qCount = typeof t.questionCount === 'number' ? t.questionCount : 0;
+    const metaLabel = isQbankTab
+      ? `${qCount} ${qCount === 1 ? 'question' : 'questions'}`
+      : `${subCount} ${subCount === 1 ? 'section' : 'sections'}`;
+    const cleanTitle = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim();
     return `
       <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
-          <span class="folder-type-badge ${typeInfo.cls}">${typeInfo.label}</span>
+          <div class="folder-item-title">${escapeHtml(cleanTitle)}</div>
+          <div class="folder-item-menu-wrap">
+            <button type="button" class="folder-action-btn folder-item-more-btn" title="Options" aria-label="Options for ${escapeHtml(cleanTitle)}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
+            </button>
+            <div class="folder-item-menu hidden">
+              <button type="button" class="more-item" data-rename-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}">Rename</button>
+              <button type="button" class="more-item more-item-danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}">Delete</button>
+            </div>
+          </div>
+        </div>
+        <div class="folder-item-bottom">
+          <span class="folder-item-meta">${metaLabel}</span>
+          <span class="folder-item-arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  el.readerView.innerHTML = `
+    <div class="folder-header-card">
+      <div class="folder-title-row">
+        <svg class="folder-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        <h1>${escapeHtml(ch.title)}</h1>
+      </div>
+      <div class="folder-header-actions folder-header-actions-right">
+        <button class="btn btn-ghost" id="folderIndexBtn">Map</button>
+        <button class="btn btn-ghost" id="folderTricksBtn">Tricks</button>
+      </div>
+    </div>
+    <div class="folder-tabs-row">
+      <div class="folder-tabs" role="tablist">
+        <button type="button" class="folder-tab ${initialTab === 'notes' ? 'active' : ''}" id="tabFolderNotes">Notes (${noteTopics.length})</button>
+        <button type="button" class="folder-tab ${initialTab === 'qbank' ? 'active' : ''}" id="tabFolderQbank">Questions (${qbankTopics.length})</button>
+      </div>
+      <button type="button" class="btn btn-primary" id="folderSmartNewBtn">+ New</button>
+    </div>
+    <div id="folderNotesPane" class="${initialTab === 'notes' ? '' : 'hidden'}">
+      <div class="folder-list">${renderFolderCards(noteTopics, false) || '<p>No notes in this chapter yet.</p>'}</div>
+    </div>
+    <div id="folderQbankPane" class="${initialTab === 'qbank' ? '' : 'hidden'}">
+      <div style="margin-bottom:12px;display:flex;justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost" id="folderGlobalQbankBtn">Show Global Question Bank</button>
+      </div>
+      <div class="folder-list">${renderFolderCards(qbankTopics, true) || '<p>No question bank files in this chapter yet.</p>'}</div>
+    </div>
+  `;
+
+  el.readerView.querySelectorAll('.folder-item[data-rel]').forEach((card) => {
+    card.onclick = (e) => {
+      if (e.target.closest('.folder-item-menu-wrap')) return;
+      loadFile(card.dataset.rel, ch.folder);
+    };
+    card.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        loadFile(card.dataset.rel, ch.folder);
+      }
+    };
+  });
+  el.readerView.querySelectorAll('.folder-item-more-btn').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const menu = btn.nextElementSibling;
+      const wasHidden = menu?.classList.contains('hidden');
+      el.readerView.querySelectorAll('.folder-item-menu').forEach((m) => m.classList.add('hidden'));
+      if (menu && wasHidden) menu.classList.remove('hidden');
+    };
+  });
+  document.addEventListener('click', () => {
+    el.readerView?.querySelectorAll('.folder-item-menu').forEach((m) => m.classList.add('hidden'));
+  });
+  el.readerView.querySelectorAll('[data-rename-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      renameFileFlow(btn.dataset.renameRel, btn.dataset.title);
+    };
+  });
+  el.readerView.querySelectorAll('[data-delete-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      deleteFileFlow(btn.dataset.deleteRel, btn.dataset.title);
+    };
+  });
+  let activeFolderTab = initialTab;
+  const tabNotesBtn = document.getElementById('tabFolderNotes');
+  const tabQbankBtn = document.getElementById('tabFolderQbank');
+  const notesPane = document.getElementById('folderNotesPane');
+  const qbankPane = document.getElementById('folderQbankPane');
+  const smartNewBtn = document.getElementById('folderSmartNewBtn');
+
+  const syncSmartNewLabel = () => {
+    if (!smartNewBtn) return;
+    smartNewBtn.textContent = '+ New';
+  };
+  syncSmartNewLabel();
+
+  if (tabNotesBtn && tabQbankBtn && notesPane && qbankPane) {
+    tabNotesBtn.onclick = () => {
+      activeFolderTab = 'notes';
+      tabNotesBtn.classList.add('active');
+      tabQbankBtn.classList.remove('active');
+      notesPane.classList.remove('hidden');
+      qbankPane.classList.add('hidden');
+      syncSmartNewLabel();
+    };
+    tabQbankBtn.onclick = () => {
+      activeFolderTab = 'qbank';
+      tabQbankBtn.classList.add('active');
+      tabNotesBtn.classList.remove('active');
+      qbankPane.classList.remove('hidden');
+      notesPane.classList.add('hidden');
+      syncSmartNewLabel();
+    };
+  }
+  const fGlobalQb = document.getElementById('folderGlobalQbankBtn');
+  if (fGlobalQb) fGlobalQb.onclick = () => loadChapterQbankHub(ch.folder);
+
+  const fIdx = document.getElementById('folderIndexBtn');
+  if (fIdx) fIdx.onclick = () => loadChapterIndex(ch.folder);
+  const fTricks = document.getElementById('folderTricksBtn');
+  if (fTricks) fTricks.onclick = () => loadChapterTricks(ch.folder);
+
+  if (smartNewBtn) {
+    smartNewBtn.onclick = async () => {
+      const isQb = activeFolderTab === 'qbank';
+      const title = prompt(isQb ? `New Question Bank title in ${ch.title}:` : `New note title in ${ch.title}:`);
+      if (!title || !title.trim()) return;
+      const res = await fetch('/api/topic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chapter: ch.folder,
+          chapterFolder: ch.folder,
+          title: title.trim(),
+          type: isQb ? 'qbank' : 'topic',
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.index = data.index;
+        setCachedIndex(data.index);
+        renderSidebar();
+        populateModalSelectors();
+        await loadFile(data.relPath, ch.folder);
+        showToast(isQb ? 'Question Bank created' : 'Note created');
+      } else {
+        showToast(data.error || 'Failed to create');
+      }
+    };
+  }
+
+  renderSidebar();
+  updateMobileNavState();
+  resetContentScroll();
+}
+
+async function loadChapterQbankHub(chapterFolder, pushHash = true) {
+  const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
+  if (!ch) return;
+
+  state.view = 'reader';
+  state.currentPath = `__qbank__/${chapterFolder}`;
+  state.currentChapter = chapterFolder;
+  state.currentContent = '';
+
+  if (pushHash) setAppHash(`#qbank=${encodeURIComponent(chapterFolder)}`);
+
+  setBreadcrumb([
+    { label: `Ch ${ch.id}`, folder: ch.folder },
+    { label: 'Question Bank' },
+  ]);
+  el.editBtn.disabled = true;
+  el.exportBtn.disabled = false;
+  document.body.classList.remove('is-editing', 'is-qbank', 'is-testing');
+  el.contentArea.classList.remove('editing-mode');
+  if (el.homeView) el.homeView.classList.add('hidden');
+  el.editorView.classList.add('hidden');
+  el.readerView.classList.remove('hidden');
+
+  const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
+  const filesHtml = qbFiles.map((t) => {
+    const qCount = typeof t.questionCount === 'number' ? t.questionCount : 0;
+    const cleanTitle = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim();
+    return `
+      <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
+        <div class="folder-item-top">
+          <span class="folder-type-badge folder-type-qbank">📝 Question Bank</span>
           <div class="folder-item-actions">
-            <button type="button" class="folder-action-btn" data-rename-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(t.title)}" title="Rename file" aria-label="Rename ${escapeHtml(t.title)}">
+            <button type="button" class="folder-action-btn" data-rename-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}" title="Rename file" aria-label="Rename ${escapeHtml(cleanTitle)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
             </button>
-            <button type="button" class="folder-action-btn danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(t.title)}" title="Delete file" aria-label="Delete ${escapeHtml(t.title)}">
+            <button type="button" class="folder-action-btn danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}" title="Delete file" aria-label="Delete ${escapeHtml(cleanTitle)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
             </button>
             <span class="folder-item-arrow">→</span>
           </div>
         </div>
-        <div class="folder-item-title">${escapeHtml(t.title)}</div>
+        <div class="folder-item-title">${escapeHtml(cleanTitle)}</div>
         <div class="folder-item-bottom">
-          <span class="folder-item-meta">${escapeHtml(t.file)} · ${subCount} sections</span>
-          <div class="folder-item-tags">${tagsHtml}</div>
+          <span class="folder-item-meta">${qCount} ${qCount === 1 ? 'question' : 'questions'}</span>
         </div>
       </div>
     `;
@@ -2178,24 +2947,23 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
   el.readerView.innerHTML = `
     <div class="folder-header-card">
       <div>
-        <div class="home-kicker">Chapter ${escapeHtml(ch.id)} Folder</div>
+        <div class="home-kicker">Chapter ${escapeHtml(ch.id)} Question Bank</div>
         <div class="folder-title-row">
-          <svg class="folder-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-          <h1>${escapeHtml(ch.title)}</h1>
+          <svg class="folder-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <h1>${escapeHtml(ch.title)} — Question Banks</h1>
         </div>
       </div>
       <div class="folder-header-actions">
-        <button class="btn btn-ghost" id="folderHomeBtn">← Home</button>
-        <button class="btn btn-ghost" id="folderIndexBtn">Index</button>
-        <button class="btn btn-ghost" id="folderTricksBtn">All Tricks</button>
-        <button class="btn btn-ghost" id="folderNewQbankBtn">+ New Q-Bank</button>
-        <button class="btn btn-primary" id="folderNewTopicBtn">+ New Topic</button>
+        <button class="btn btn-ghost" id="qbBackFolderBtn">← Chapter Folder</button>
+        <button class="btn btn-ghost" id="qbNewFileBtn">+ New Q-Bank</button>
+        <button class="btn btn-primary" id="showGlobalQbankBtn">Show Global Question Bank</button>
       </div>
     </div>
-    <div class="folder-list">${itemsHtml || '<p>No files in this chapter yet.</p>'}</div>
+    <div class="folder-list" id="qbFilesGrid">${filesHtml || '<p>No question bank files in this chapter yet.</p>'}</div>
+    <div id="globalQbankContainer" class="qbank-global-wrap hidden"></div>
   `;
 
-  el.readerView.querySelectorAll('.folder-item[data-rel]').forEach((card) => {
+  el.readerView.querySelectorAll('#qbFilesGrid .folder-item[data-rel]').forEach((card) => {
     card.onclick = (e) => {
       if (e.target.closest('.folder-action-btn')) return;
       loadFile(card.dataset.rel, ch.folder);
@@ -2219,14 +2987,12 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
       deleteFileFlow(btn.dataset.deleteRel, btn.dataset.title);
     };
   });
-  const fHome = document.getElementById('folderHomeBtn');
-  if (fHome) fHome.onclick = () => showHome(true);
-  const fIdx = document.getElementById('folderIndexBtn');
-  if (fIdx) fIdx.onclick = () => loadChapterIndex(ch.folder);
-  const fTricks = document.getElementById('folderTricksBtn');
-  if (fTricks) fTricks.onclick = () => loadChapterTricks(ch.folder);
-  const fNewQb = document.getElementById('folderNewQbankBtn');
-  if (fNewQb) fNewQb.onclick = async () => {
+
+  const backBtn = document.getElementById('qbBackFolderBtn');
+  if (backBtn) backBtn.onclick = () => loadChapterFolder(ch.folder);
+
+  const newQbBtn = document.getElementById('qbNewFileBtn');
+  if (newQbBtn) newQbBtn.onclick = async () => {
     const title = prompt(`New Question Bank / Test title in ${ch.title}:`);
     if (!title || !title.trim()) return;
     const res = await fetch('/api/topic', {
@@ -2246,27 +3012,71 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
       showToast(data.error || 'Failed to create Question Bank');
     }
   };
-  const fNew = document.getElementById('folderNewTopicBtn');
-  if (fNew) fNew.onclick = async () => {
-    const title = prompt(`New topic title in ${ch.title}:`);
-    if (!title || !title.trim()) return;
-    const res = await fetch('/api/topic', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chapter: ch.folder, title: title.trim() }),
-    });
-    const data = await res.json();
-    if (data.ok) {
-      state.index = data.index;
-      renderSidebar();
-      await loadFile(data.relPath, ch.folder);
-    }
-  };
 
-  state.expandedChapters.add(ch.folder);
+  const globalBtn = document.getElementById('showGlobalQbankBtn');
+  const globalContainer = document.getElementById('globalQbankContainer');
+  if (globalBtn && globalContainer) {
+    let loaded = false;
+    globalBtn.onclick = async () => {
+      if (!globalContainer.classList.contains('hidden')) {
+        globalContainer.classList.add('hidden');
+        document.body.classList.remove('is-qbank');
+        globalBtn.textContent = 'Show Global Question Bank';
+        return;
+      }
+      globalBtn.disabled = true;
+      globalBtn.textContent = 'Loading Global Bank...';
+      try {
+        if (!loaded) {
+          const allBlocks = [];
+          await Promise.all(qbFiles.map(async (t) => {
+            let content = getCachedFile(t.relPath);
+            if (content === null) {
+              const r = await fetch(`/api/file?path=${encodeURIComponent(t.relPath)}`);
+              const d = await r.json();
+              content = d.content || '';
+              if (content) setCachedFile(t.relPath, content);
+            }
+            const qMatch = content.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=Q(?:uestion)?\s*\d+\b)/im);
+            const body = qMatch ? content.slice(qMatch.index) : '';
+            const blocks = body
+              .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
+              .map((b) => b.trim())
+              .filter((b) => b && /(?:^|\n)\s*A[):]\s+/m.test(b));
+            const label = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim() || t.file;
+            for (const blk of blocks) {
+              allBlocks.push(`__FILE__: ${label}\n${blk}`);
+            }
+          }));
+          if (allBlocks.length === 0) {
+            globalContainer.innerHTML = '<p style="color:var(--muted);">No Elevate-format MCQs found across this chapter\'s Question Bank files yet. Open a file and paste questions in Q1 / A: B: C: D: format.</p>';
+          } else {
+            const combinedMd = `Title: ${ch.title} — Global Question Bank\nTime: 60\n\n` + allBlocks.join('\n\n---\n\n');
+            renderMarkdownInto(globalContainer, combinedMd, ch.folder);
+          }
+          loaded = true;
+        } else {
+          document.body.classList.add('is-qbank');
+        }
+        globalContainer.classList.remove('hidden');
+        globalBtn.textContent = 'Hide Global Question Bank';
+        globalContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } finally {
+        globalBtn.disabled = false;
+      }
+    };
+  }
+
+  setSubpageBar({
+    title: `${ch.title} — Question Banks`,
+    onBack: () => loadChapterFolder(ch.folder, true, 'qbank'),
+    showFlash: false,
+    showEdit: false,
+    showPrint: true,
+  });
   renderSidebar();
   updateMobileNavState();
-  el.contentArea.scrollTop = 0;
+  resetContentScroll();
 }
 
 function showHome(pushHash = true) {
@@ -2279,22 +3089,23 @@ function showHome(pushHash = true) {
   el.editBtn.disabled = true;
   el.exportBtn.disabled = true;
 
-  document.body.classList.remove('is-editing');
+  document.body.classList.remove('is-editing', 'is-testing');
   el.contentArea.classList.remove('editing-mode');
   el.editorView.classList.add('hidden');
   el.readerView.classList.add('hidden');
   if (el.homeView) el.homeView.classList.remove('hidden');
 
-  if (pushHash && window.location.hash !== '#home') {
-    window.location.hash = '#home';
-  }
+  if (pushHash) setAppHash('#home');
 
   renderHome();
   renderSidebar();
   updateMobileNavState();
-  el.contentArea.scrollTop = 0;
+  resetContentScroll();
 }
 
+if (el.homeBtn) {
+  el.homeBtn.onclick = () => showHome(true);
+}
 if (el.brandHomeBtn) {
   el.brandHomeBtn.onclick = () => {
     showHome(true);
@@ -2324,10 +3135,28 @@ async function routeFromHash() {
       return;
     }
   }
+  if (h.startsWith('#qbank=')) {
+    const folder = decodeURIComponent(h.slice(7));
+    if (folder) {
+      await loadChapterQbankHub(folder, false);
+      return;
+    }
+  }
   showHome(false);
 }
 
+let ignoreNextHashChange = false;
+function setAppHash(targetHash) {
+  if (window.location.hash === targetHash) return;
+  ignoreNextHashChange = true;
+  window.location.hash = targetHash;
+}
+
 window.addEventListener('hashchange', () => {
+  if (ignoreNextHashChange) {
+    ignoreNextHashChange = false;
+    return;
+  }
   routeFromHash();
 });
 

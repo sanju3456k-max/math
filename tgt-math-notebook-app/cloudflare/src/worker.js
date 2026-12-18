@@ -144,9 +144,9 @@ export default {
 
     if (pathname === '/api/file' && request.method === 'GET') {
       const relPath = url.searchParams.get('path') || '';
-      const row = await db.prepare('SELECT content FROM notes WHERE path = ?').bind(relPath).first();
+      const row = await db.prepare('SELECT content, updated_at FROM notes WHERE path = ?').bind(relPath).first();
       if (!row) return json({ error: 'File not found' }, 404);
-      return json({ path: relPath, content: row.content });
+      return json({ path: relPath, content: row.content, updatedAt: row.updated_at || '' });
     }
 
 const EXT_BY_MIME = {
@@ -246,10 +246,28 @@ async function mirrorExternalImages(db, env, relPath, content) {
       if (!body.path || typeof body.content !== 'string') {
         return json({ error: 'path and content required' }, 400);
       }
+      if (body.expectedUpdatedAt && !body.forceOverwrite) {
+        const cur = await db.prepare('SELECT content, updated_at FROM notes WHERE path = ?').bind(body.path).first();
+        if (cur && cur.updated_at && cur.updated_at !== body.expectedUpdatedAt) {
+          return json({
+            error: 'File was modified on another device',
+            conflict: true,
+            serverContent: cur.content,
+            serverUpdatedAt: cur.updated_at,
+          }, 409);
+        }
+      }
       const { content: finalContent, mirroredCount } = await mirrorExternalImages(db, env, body.path, body.content);
       await upsertNote(db, body.path, finalContent);
+      const savedRow = await db.prepare('SELECT updated_at FROM notes WHERE path = ?').bind(body.path).first();
       const indexData = await buildIndexFromD1(db);
-      return json({ ok: true, content: finalContent, mirroredCount, index: indexData });
+      return json({
+        ok: true,
+        content: finalContent,
+        updatedAt: savedRow?.updated_at || '',
+        mirroredCount,
+        index: indexData,
+      });
     }
 
     if (pathname === '/api/file/rename' && request.method === 'POST') {

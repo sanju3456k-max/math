@@ -96,13 +96,16 @@ async function buildIndex() {
       if (mtime > maxMtime) maxMtime = mtime;
       const tags = extractTags(content);
       tags.forEach((t) => chapterTags.add(t));
-      const titleMatch = content.match(/^#\s+(.+)$/m);
+      const titleMatch = content.match(/^#\s+(.+)$/m) || content.match(/^\s*Title\s*:\s*(.+)$/im);
+      const isQbank = file === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(file);
+      const qCount = isQbank ? (content.match(/(?:^|\n)\s*Q(?:uestion)?\s*\d+\b/gim) || []).length : 0;
       topics.push({
         file,
         relPath: `${dir.name}/${file}`,
         title: titleMatch ? titleMatch[1].trim() : file,
         isFlashTable: file.startsWith('00-'),
-        isQuestionBank: file === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(file),
+        isQuestionBank: isQbank,
+        questionCount: qCount,
         tags,
         headings: extractHeadings(content),
         updatedAt: String(mtime),
@@ -230,8 +233,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/file' && req.method === 'GET') {
       const rel = url.searchParams.get('path') || '';
       const target = safeResolve(NOTEBOOK_DIR, rel);
-      const content = await fs.readFile(target, 'utf-8');
-      sendJson(res, 200, { path: rel, content });
+      const [content, stat] = await Promise.all([fs.readFile(target, 'utf-8'), fs.stat(target)]);
+      sendJson(res, 200, { path: rel, content, updatedAt: String(Math.round(stat.mtimeMs)) });
       return;
     }
 
@@ -360,10 +363,33 @@ async function mirrorExternalImagesLocal(relPath, content) {
       const body = JSON.parse(await readBody(req));
       const relPath = body.path || '';
       const target = safeResolve(NOTEBOOK_DIR, relPath);
+      if (body.expectedUpdatedAt && !body.forceOverwrite) {
+        try {
+          const curStat = await fs.stat(target);
+          const curUpdatedAt = String(Math.round(curStat.mtimeMs));
+          if (curUpdatedAt !== String(body.expectedUpdatedAt)) {
+            const serverContent = await fs.readFile(target, 'utf-8');
+            sendJson(res, 409, {
+              error: 'File was modified elsewhere',
+              conflict: true,
+              serverContent,
+              serverUpdatedAt: curUpdatedAt,
+            });
+            return;
+          }
+        } catch {}
+      }
       const { content: finalContent, mirroredCount } = await mirrorExternalImagesLocal(relPath, body.content ?? '');
       await fs.writeFile(target, finalContent, 'utf-8');
+      const newStat = await fs.stat(target);
       const indexData = await buildIndex();
-      sendJson(res, 200, { ok: true, content: finalContent, mirroredCount, index: indexData });
+      sendJson(res, 200, {
+        ok: true,
+        content: finalContent,
+        updatedAt: String(Math.round(newStat.mtimeMs)),
+        mirroredCount,
+        index: indexData,
+      });
       return;
     }
 
