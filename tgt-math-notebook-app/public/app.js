@@ -22,7 +22,6 @@ const el = {
   backdrop: document.getElementById('backdrop'),
   openSidebarBtn: document.getElementById('openSidebarBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
-  homeBtn: document.getElementById('homeBtn'),
   brandHomeBtn: document.getElementById('brandHomeBtn'),
   searchInput: document.getElementById('searchInput'),
   tagFilters: document.getElementById('tagFilters'),
@@ -40,7 +39,6 @@ const el = {
   editorPreview: document.getElementById('editorPreview'),
   editBtn: document.getElementById('editBtn'),
   printBtn: document.getElementById('printBtn'),
-  syncBtn: document.getElementById('syncBtn'),
   saveEditBtn: document.getElementById('saveEditBtn'),
   cancelEditBtn: document.getElementById('cancelEditBtn'),
   exportBtn: document.getElementById('exportBtn'),
@@ -50,6 +48,9 @@ const el = {
   mobileEditBtn: document.getElementById('mobileEditBtn'),
   mobilePrintBtn: document.getElementById('mobilePrintBtn'),
   mobileExportBtn: document.getElementById('mobileExportBtn'),
+  menuSyncBtn: document.getElementById('menuSyncBtn'),
+  menuRenameBtn: document.getElementById('menuRenameBtn'),
+  menuDeleteBtn: document.getElementById('menuDeleteBtn'),
   flashModeBtn: document.getElementById('flashModeBtn'),
   themeToggleBtn: document.getElementById('themeToggleBtn'),
   addPatternBtn: document.getElementById('addPatternBtn'),
@@ -121,6 +122,9 @@ document.addEventListener('keydown', (e) => {
 function updateMobileNavState() {
   if (el.mobileEditBtn) el.mobileEditBtn.disabled = el.editBtn.disabled;
   if (el.mobileExportBtn) el.mobileExportBtn.disabled = el.exportBtn.disabled;
+  const isChapterFile = Boolean(state.currentPath && state.currentPath.includes('/') && !state.currentPath.startsWith('__'));
+  if (el.menuRenameBtn) el.menuRenameBtn.disabled = !isChapterFile;
+  if (el.menuDeleteBtn) el.menuDeleteBtn.disabled = !isChapterFile;
 }
 
 // Local-First Staged Images (zero upload until explicit Save)
@@ -369,19 +373,24 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
     return `%%MATH_BLOCK_${idx}%%`;
   };
 
-  // Detect Elevate-style Question Bank blocks (Q1 / A) B) C) D) / Correct: / Explanation:)
-  const hasElevateQuestions = /(?:^|\n)\s*(?:Q(?:uestion)?\s*\d+|Correct(?:\s*Answer)?\s*:)/im.test(md) &&
-    /(?:^|\n)\s*A\)\s+/m.test(md) && /(?:^|\n)\s*B\)\s+/m.test(md);
+  // Detect Elevate-style Question Bank blocks (supports both A) and A: option formats)
+  const hasElevateQuestions = /(?:^|\n)\s*Q(?:uestion)?\s*\d+\b/im.test(md) &&
+    /(?:^|\n)\s*A[):]\s+/m.test(md) && /(?:^|\n)\s*B[):]\s+/m.test(md);
   document.body.classList.toggle('is-qbank', hasElevateQuestions || (state.currentPath || '').endsWith('99-question-bank.md'));
 
   if (hasElevateQuestions && !state.flashMode) {
-    const qStartMatch = md.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=(?:Q(?:uestion)?\s*\d+\b|Topic:\s*))/im);
-    const introMd = qStartMatch && qStartMatch.index > 0 ? md.slice(0, qStartMatch.index) : '';
+    const qStartMatch = md.match(/(?:^|\n)(?:---\s*\n+)?\s*(?=Q(?:uestion)?\s*\d+\b)/im);
+    const rawIntro = qStartMatch && qStartMatch.index > 0 ? md.slice(0, qStartMatch.index) : '';
+    const introMd = rawIntro
+      .split(/\r?\n/)
+      .filter((ln) => !/^\s*(?:Title|Topic|Subtopic|Time)\s*:/i.test(ln))
+      .join('\n')
+      .trim();
     const bodyMd = qStartMatch ? md.slice(qStartMatch.index) : md;
     const rawBlocks = bodyMd
-      .split(/\n\s*---+\s*\n|\n(?=(?:Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\n)))/i)
+      .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
       .map((b) => b.trim())
-      .filter((b) => b && /(?:^|\n)\s*A\)\s+/m.test(b));
+      .filter((b) => b && /(?:^|\n)\s*A[):]\s+/m.test(b));
 
     if (rawBlocks.length > 0) {
       const parseMdSpan = (txt) => {
@@ -420,7 +429,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
           if (/^Subtopic:\s*/i.test(t)) { subtopic = t.replace(/^Subtopic:\s*/i, '').trim(); continue; }
           if (/^Type:\s*/i.test(t)) { continue; }
           if (/^Question:\s*/i.test(t)) { mode = 'question'; qTextLines.push(t.replace(/^Question:\s*/i, '').trim()); continue; }
-          const optMatch = t.match(/^([A-H])\)\s*(.+)$/);
+          const optMatch = t.match(/^([A-H])[):]\s*(.+)$/);
           if (optMatch) {
             mode = 'options';
             options.push({ key: optMatch[1], text: optMatch[2] });
@@ -1173,7 +1182,7 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);
   if (el.themeColorMeta) {
-    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#ffffff' : '#090e1a');
+    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#ffffff' : '#0b1120');
   }
   el.themeToggleBtn.innerHTML = theme === 'light' ? MOON_SVG : SUN_SVG;
   el.themeToggleBtn.title = theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
@@ -1202,6 +1211,8 @@ if (el.moreMenuBtn) {
   el.mobileEditBtn.onclick = () => { el.moreMenu.classList.add('hidden'); openEditor(); };
   el.mobilePrintBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.printBtn.click(); };
   el.mobileExportBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.exportBtn.click(); };
+  if (el.menuRenameBtn) el.menuRenameBtn.onclick = () => { el.moreMenu.classList.add('hidden'); renameFileFlow(state.currentPath); };
+  if (el.menuDeleteBtn) el.menuDeleteBtn.onclick = () => { el.moreMenu.classList.add('hidden'); deleteFileFlow(state.currentPath); };
 }
 
 // Local-First Per-File & Global Undo/Redo History (Zero network calls until Save)
@@ -1515,9 +1526,69 @@ el.saveEditBtn.onclick = async () => {
   }
 };
 
-if (el.syncBtn) {
-  el.syncBtn.onclick = async () => {
-    el.syncBtn.disabled = true;
+async function renameFileFlow(relPath, currentTitle = '') {
+  if (!relPath || !relPath.includes('/') || relPath.startsWith('__')) return;
+  const cleanCurrent = currentTitle || relPath.split('/').pop().replace(/^\d+-/, '').replace(/\.md$/i, '');
+  const nextTitle = prompt('Enter new file title:', cleanCurrent);
+  if (!nextTitle || !nextTitle.trim()) return;
+  try {
+    const res = await fetch('/api/file/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPath: relPath, newTitle: nextTitle.trim() }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      showToast(data.error || 'Rename failed');
+      return;
+    }
+    try { localStorage.removeItem(`tgt-cache:file:${relPath}`); } catch {}
+    if (data.content) setCachedFile(data.relPath, data.content);
+    state.index = data.index;
+    setCachedIndex(data.index);
+    renderSidebar();
+    if (state.currentPath === relPath) {
+      await loadFile(data.relPath, state.currentChapter, null, true, true);
+    } else if (state.currentChapter) {
+      loadChapterFolder(state.currentChapter, false);
+    }
+    showToast('File renamed');
+  } catch {
+    showToast('Rename failed');
+  }
+}
+
+async function deleteFileFlow(relPath, currentTitle = '') {
+  if (!relPath || !relPath.includes('/') || relPath.startsWith('__')) return;
+  const label = currentTitle || relPath.split('/').pop();
+  if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
+  try {
+    const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      showToast(data.error || 'Delete failed');
+      return;
+    }
+    try { localStorage.removeItem(`tgt-cache:file:${relPath}`); } catch {}
+    state.index = data.index;
+    setCachedIndex(data.index);
+    renderSidebar();
+    if (state.currentPath === relPath) {
+      if (state.currentChapter) loadChapterFolder(state.currentChapter, true);
+      else showHome(true);
+    } else if (state.currentChapter) {
+      loadChapterFolder(state.currentChapter, false);
+    }
+    showToast('File deleted');
+  } catch {
+    showToast('Delete failed');
+  }
+}
+
+if (el.menuSyncBtn) {
+  el.menuSyncBtn.onclick = async () => {
+    el.moreMenu?.classList.add('hidden');
+    el.menuSyncBtn.disabled = true;
     try {
       const res = await fetch('/api/index');
       const idx = await res.json();
@@ -1532,7 +1603,7 @@ if (el.syncBtn) {
     } catch {
       showToast('Sync failed');
     } finally {
-      el.syncBtn.disabled = false;
+      el.menuSyncBtn.disabled = false;
     }
   };
 }
@@ -1804,17 +1875,25 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
     const subCount = (t.headings || []).length;
     const tagsHtml = (t.tags || []).slice(0, 3).map((tag) => `<span class="badge-tag">${escapeHtml(tag)}</span>`).join('');
     return `
-      <button class="folder-item" data-rel="${escapeHtml(t.relPath)}">
+      <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
           <span class="folder-type-badge ${typeInfo.cls}">${typeInfo.label}</span>
-          <span class="folder-item-arrow">→</span>
+          <div class="folder-item-actions">
+            <button type="button" class="folder-action-btn" data-rename-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(t.title)}" title="Rename file" aria-label="Rename ${escapeHtml(t.title)}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <button type="button" class="folder-action-btn danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(t.title)}" title="Delete file" aria-label="Delete ${escapeHtml(t.title)}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </button>
+            <span class="folder-item-arrow">→</span>
+          </div>
         </div>
         <div class="folder-item-title">${escapeHtml(t.title)}</div>
         <div class="folder-item-bottom">
           <span class="folder-item-meta">${escapeHtml(t.file)} · ${subCount} sections</span>
           <div class="folder-item-tags">${tagsHtml}</div>
         </div>
-      </button>
+      </div>
     `;
   }).join('');
 
@@ -1837,8 +1916,29 @@ function loadChapterFolder(chapterFolder, pushHash = true) {
     <div class="folder-list">${itemsHtml || '<p>No files in this chapter yet.</p>'}</div>
   `;
 
-  el.readerView.querySelectorAll('.folder-item[data-rel]').forEach((btn) => {
-    btn.onclick = () => loadFile(btn.dataset.rel, ch.folder);
+  el.readerView.querySelectorAll('.folder-item[data-rel]').forEach((card) => {
+    card.onclick = (e) => {
+      if (e.target.closest('.folder-action-btn')) return;
+      loadFile(card.dataset.rel, ch.folder);
+    };
+    card.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        loadFile(card.dataset.rel, ch.folder);
+      }
+    };
+  });
+  el.readerView.querySelectorAll('[data-rename-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      renameFileFlow(btn.dataset.renameRel, btn.dataset.title);
+    };
+  });
+  el.readerView.querySelectorAll('[data-delete-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      deleteFileFlow(btn.dataset.deleteRel, btn.dataset.title);
+    };
   });
   const fHome = document.getElementById('folderHomeBtn');
   if (fHome) fHome.onclick = () => showHome(true);
@@ -1895,9 +1995,6 @@ function showHome(pushHash = true) {
   el.contentArea.scrollTop = 0;
 }
 
-if (el.homeBtn) {
-  el.homeBtn.onclick = () => showHome(true);
-}
 if (el.brandHomeBtn) {
   el.brandHomeBtn.onclick = () => {
     showHome(true);

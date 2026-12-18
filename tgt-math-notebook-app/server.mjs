@@ -367,6 +367,58 @@ async function mirrorExternalImagesLocal(relPath, content) {
       return;
     }
 
+    if (pathname === '/api/file/rename' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const oldPath = String(body.oldPath || '').trim();
+      const newTitle = String(body.newTitle || '').trim();
+      const protectedFiles = new Set(['syllabus-index.md', 'revision-queue.md', '_template-topic.md']);
+      if (!oldPath || !newTitle || !oldPath.includes('/') || protectedFiles.has(oldPath)) {
+        sendJson(res, 400, { error: 'Valid chapter file path and newTitle are required' });
+        return;
+      }
+      const oldTarget = safeResolve(NOTEBOOK_DIR, oldPath);
+      const rawContent = await fs.readFile(oldTarget, 'utf-8');
+      const parts = oldPath.split('/');
+      const chapterFolder = parts[0];
+      const oldFile = parts.slice(1).join('/');
+      const prefixMatch = oldFile.match(/^(\d{2,3})-/);
+      const prefix = prefixMatch ? `${prefixMatch[1]}-` : '';
+      const newSlug = slugify(newTitle) || 'topic';
+      const newFile = `${prefix}${newSlug}.md`;
+      const newPath = `${chapterFolder}/${newFile}`;
+      const newTarget = safeResolve(NOTEBOOK_DIR, newPath);
+      if (newPath !== oldPath) {
+        try {
+          await fs.access(newTarget);
+          sendJson(res, 409, { error: 'A file with that name already exists' });
+          return;
+        } catch {}
+      }
+      const h1Prefix = prefixMatch ? `${prefixMatch[1]} — ` : '';
+      const updatedContent = /^#\s+.+$/m.test(rawContent)
+        ? rawContent.replace(/^#\s+.+$/m, `# ${h1Prefix}${newTitle}`)
+        : `# ${h1Prefix}${newTitle}\n\n${rawContent}`;
+      await fs.writeFile(newTarget, updatedContent, 'utf-8');
+      if (newTarget !== oldTarget) await fs.unlink(oldTarget);
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, relPath: newPath, content: updatedContent, index: indexData });
+      return;
+    }
+
+    if (pathname === '/api/file' && req.method === 'DELETE') {
+      const relPath = (url.searchParams.get('path') || '').trim();
+      const protectedFiles = new Set(['syllabus-index.md', 'revision-queue.md', '_template-topic.md']);
+      if (!relPath || !relPath.includes('/') || protectedFiles.has(relPath)) {
+        sendJson(res, 400, { error: 'Valid chapter file path is required' });
+        return;
+      }
+      const target = safeResolve(NOTEBOOK_DIR, relPath);
+      await fs.unlink(target);
+      const indexData = await buildIndex();
+      sendJson(res, 200, { ok: true, index: indexData });
+      return;
+    }
+
     if (pathname === '/api/topic' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
       const folder = body.chapterFolder || '';

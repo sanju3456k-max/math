@@ -252,6 +252,50 @@ async function mirrorExternalImages(db, env, relPath, content) {
       return json({ ok: true, content: finalContent, mirroredCount, index: indexData });
     }
 
+    if (pathname === '/api/file/rename' && request.method === 'POST') {
+      const body = await request.json();
+      const oldPath = String(body.oldPath || '').trim();
+      const newTitle = String(body.newTitle || '').trim();
+      const protectedFiles = new Set(['syllabus-index.md', 'revision-queue.md', '_template-topic.md']);
+      if (!oldPath || !newTitle || !oldPath.includes('/') || protectedFiles.has(oldPath)) {
+        return json({ error: 'Valid chapter file path and newTitle required' }, 400);
+      }
+      const row = await db.prepare('SELECT content FROM notes WHERE path = ?').bind(oldPath).first();
+      if (!row) return json({ error: 'File not found' }, 404);
+      const parts = oldPath.split('/');
+      const chapterFolder = parts[0];
+      const oldFile = parts.slice(1).join('/');
+      const prefixMatch = oldFile.match(/^(\d{2,3})-/);
+      const prefix = prefixMatch ? `${prefixMatch[1]}-` : '';
+      const newSlug = slugify(newTitle) || 'topic';
+      const newPath = `${chapterFolder}/${prefix}${newSlug}.md`;
+      if (newPath !== oldPath) {
+        const exists = await db.prepare('SELECT path FROM notes WHERE path = ?').bind(newPath).first();
+        if (exists) return json({ error: 'A file with that name already exists' }, 409);
+      }
+      const h1Prefix = prefixMatch ? `${prefixMatch[1]} — ` : '';
+      const updatedContent = /^#\s+.+$/m.test(row.content)
+        ? row.content.replace(/^#\s+.+$/m, `# ${h1Prefix}${newTitle}`)
+        : `# ${h1Prefix}${newTitle}\n\n${row.content}`;
+      await upsertNote(db, newPath, updatedContent);
+      if (newPath !== oldPath) {
+        await db.prepare('DELETE FROM notes WHERE path = ?').bind(oldPath).run();
+      }
+      const indexData = await buildIndexFromD1(db);
+      return json({ ok: true, relPath: newPath, content: updatedContent, index: indexData });
+    }
+
+    if (pathname === '/api/file' && request.method === 'DELETE') {
+      const relPath = (url.searchParams.get('path') || '').trim();
+      const protectedFiles = new Set(['syllabus-index.md', 'revision-queue.md', '_template-topic.md']);
+      if (!relPath || !relPath.includes('/') || protectedFiles.has(relPath)) {
+        return json({ error: 'Valid chapter file path required' }, 400);
+      }
+      await db.prepare('DELETE FROM notes WHERE path = ?').bind(relPath).run();
+      const indexData = await buildIndexFromD1(db);
+      return json({ ok: true, index: indexData });
+    }
+
     if (pathname === '/api/upload' && request.method === 'POST') {
       const body = await request.json();
       const chapter = String(body.chapter || '').trim();
