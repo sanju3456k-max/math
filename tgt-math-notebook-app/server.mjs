@@ -1,7 +1,40 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const PASSCODE = process.env.NOTEBOOK_PASSCODE || '... ...';
+const AUTH_SECRET = process.env.NOTEBOOK_AUTH_SECRET || crypto.createHash('sha256').update(`tgt-notebook:${PASSCODE}`).digest('hex');
+
+function parseCookies(cookieHeader = '') {
+  const out = {};
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0) out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+function signAuthToken(expMs) {
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(String(expMs)).digest('hex');
+  return `${expMs}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || !token.includes('.')) return false;
+  const [expStr, sig] = token.split('.');
+  const expMs = Number(expStr);
+  if (!Number.isFinite(expMs) || expMs < Date.now() || !sig) return false;
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(expStr).digest('hex');
+  if (sig.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
+function isAuthedReq(req) {
+  const cookies = parseCookies(req.headers.cookie || '');
+  return verifyAuthToken(cookies.tgt_auth);
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NOTEBOOK_DIR = process.env.NOTEBOOK_DIR
@@ -64,6 +97,35 @@ function slugify(text) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 48);
+}
+
+/** Reject binary payloads and strip dangerous scripts, embeds, event handlers, and JS URIs. */
+function sanitizeNotebookContent(raw) {
+  const text = String(raw ?? '');
+  if (Buffer.byteLength(text, 'utf-8') > 2 * 1024 * 1024) {
+    return { error: 'File exceeds 2 MB safety limit', status: 400 };
+  }
+  if (text.includes('\u0000') || /^(MZ\x90\x00|\x7fELF)/.test(text)) {
+    return { error: 'Binary or executable content is not allowed', status: 400 };
+  }
+  let stripped = 0;
+  const countReplace = (str, re, rep = '') =>
+    str.replace(re, () => {
+      stripped += 1;
+      return rep;
+    });
+  let clean = text;
+  clean = countReplace(clean, /<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  clean = countReplace(clean, /<\/?script\b[^>]*>/gi, '');
+  clean = countReplace(clean, /<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '');
+  clean = countReplace(clean, /<object\b[^>]*>[\s\S]*?<\/object>/gi, '');
+  clean = countReplace(clean, /<applet\b[^>]*>[\s\S]*?<\/applet>/gi, '');
+  clean = countReplace(clean, /<\/?(?:iframe|object|embed|applet|base|foreignObject)\b[^>]*>/gi, '');
+  clean = countReplace(clean, /<meta\b[^>]*http-equiv\s*=[^>]*>/gi, '');
+  clean = countReplace(clean, /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  clean = countReplace(clean, /(href|src|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html)[^"']*\2/gi, '$1="#"');
+  clean = countReplace(clean, /\(\s*(?:javascript|vbscript|data:text\/html):[^)]*\)/gi, '(#blocked)');
+  return { content: clean, stripped };
 }
 
 async function buildIndex() {
@@ -194,8 +256,64 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${PORT}`);
     const pathname = decodeURIComponent(url.pathname);
 
+    if (process.env.CLOUD_API && (pathname.startsWith('/api/') || pathname.startsWith('/notebook-assets/'))) {
+      const targetUrl = new URL(url.pathname + url.search, process.env.CLOUD_API).toString();
+      const bodyBuf = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
+      const upstream = await fetch(targetUrl, {
+        method: req.method,
+        headers: req.headers['content-type'] ? { 'Content-Type': req.headers['content-type'] } : undefined,
+        body: bodyBuf,
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(upstream.status, {
+        'Content-Type': upstream.headers.get('content-type') || 'application/json',
+        'Cache-Control': 'no-store',
+      });
+      res.end(buf);
+      return;
+    }
+
     if (pathname === '/health' && req.method === 'GET') {
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/auth/status' && req.method === 'GET') {
+      sendJson(res, 200, { authenticated: isAuthedReq(req) });
+      return;
+    }
+
+    if (pathname === '/api/auth/unlock' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const attempt = String(body.passcode ?? '');
+      const aBuf = Buffer.from(attempt);
+      const bBuf = Buffer.from(PASSCODE);
+      const valid = aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+      if (!valid) {
+        sendJson(res, 401, { ok: false, error: 'Incorrect passcode' });
+        return;
+      }
+      const expMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+      const token = signAuthToken(expMs);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Set-Cookie': `tgt_auth=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000`,
+      });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Set-Cookie': 'tgt_auth=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0',
+      });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if ((pathname.startsWith('/api/') || pathname.startsWith('/notebook-assets/')) && !isAuthedReq(req)) {
+      sendJson(res, 401, { error: 'Locked', locked: true });
       return;
     }
 
@@ -379,7 +497,12 @@ async function mirrorExternalImagesLocal(relPath, content) {
           }
         } catch {}
       }
-      const { content: finalContent, mirroredCount } = await mirrorExternalImagesLocal(relPath, body.content ?? '');
+      const sanitized = sanitizeNotebookContent(body.content ?? '');
+      if (sanitized.error) {
+        sendJson(res, sanitized.status || 400, { error: sanitized.error });
+        return;
+      }
+      const { content: finalContent, mirroredCount } = await mirrorExternalImagesLocal(relPath, sanitized.content);
       await fs.writeFile(target, finalContent, 'utf-8');
       const newStat = await fs.stat(target);
       const indexData = await buildIndex();
@@ -388,6 +511,61 @@ async function mirrorExternalImagesLocal(relPath, content) {
         content: finalContent,
         updatedAt: String(Math.round(newStat.mtimeMs)),
         mirroredCount,
+        strippedCount: sanitized.stripped,
+        index: indexData,
+      });
+      return;
+    }
+
+    if (pathname === '/api/import' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const chapter = String(body.chapter || '').trim();
+      const rawFilename = String(body.filename || 'imported-note.md').trim();
+      const kind = body.kind === 'qbank' ? 'qbank' : 'note';
+      if (!chapter || !/^\d{2}-/.test(chapter)) {
+        sendJson(res, 400, { error: 'Valid target chapter required' });
+        return;
+      }
+      const chDir = safeResolve(NOTEBOOK_DIR, chapter);
+      const stat = await fs.stat(chDir).catch(() => null);
+      if (!stat || !stat.isDirectory()) {
+        sendJson(res, 404, { error: 'Target chapter not found' });
+        return;
+      }
+      const sanitized = sanitizeNotebookContent(body.content ?? '');
+      if (sanitized.error) {
+        sendJson(res, sanitized.status || 400, { error: sanitized.error });
+        return;
+      }
+      if (!sanitized.content.trim()) {
+        sendJson(res, 400, { error: 'Imported file is empty after sanitization' });
+        return;
+      }
+      const existing = await fs.readdir(chDir);
+      const baseName = rawFilename.replace(/\.(md|markdown|txt|html|htm)$/i, '');
+      const slug = slugify(baseName) || (kind === 'qbank' ? 'question-bank' : 'imported-note');
+      const nums = existing
+        .filter((f) => /^\d{2}-.*\.md$/.test(f) && !f.startsWith('99-'))
+        .map((f) => parseInt(f.slice(0, 2), 10));
+      const nextNum = nums.length ? Math.max(...nums) + 1 : 1;
+      const prefix = kind === 'qbank' ? '99' : String(nextNum).padStart(2, '0');
+      let candidate = `${prefix}-${slug}.md`;
+      let suffix = 2;
+      while (existing.includes(candidate)) {
+        candidate = `${prefix}-${slug}-${suffix}.md`;
+        suffix += 1;
+      }
+      const relPath = `${chapter}/${candidate}`;
+      const target = safeResolve(NOTEBOOK_DIR, relPath);
+      await fs.writeFile(target, sanitized.content, 'utf-8');
+      const newStat = await fs.stat(target);
+      const indexData = await buildIndex();
+      sendJson(res, 200, {
+        ok: true,
+        relPath,
+        content: sanitized.content,
+        updatedAt: String(Math.round(newStat.mtimeMs)),
+        strippedCount: sanitized.stripped,
         index: indexData,
       });
       return;
@@ -420,10 +598,9 @@ async function mirrorExternalImagesLocal(relPath, content) {
           return;
         } catch {}
       }
-      const h1Prefix = prefixMatch ? `${prefixMatch[1]} — ` : '';
       const updatedContent = /^#\s+.+$/m.test(rawContent)
-        ? rawContent.replace(/^#\s+.+$/m, `# ${h1Prefix}${newTitle}`)
-        : `# ${h1Prefix}${newTitle}\n\n${rawContent}`;
+        ? rawContent.replace(/^#\s+.+$/m, `# ${newTitle}`)
+        : `# ${newTitle}\n\n${rawContent}`;
       await fs.writeFile(newTarget, updatedContent, 'utf-8');
       if (newTarget !== oldTarget) await fs.unlink(oldTarget);
       const indexData = await buildIndex();
@@ -484,7 +661,7 @@ Explanation: Direct sum is $\{a\} + \{b\} = \{a + b\}$.
         const maxNum = existing.reduce((max, f) => Math.max(max, parseInt(f.slice(0, 2), 10) || 0), 0);
         const nextNum = String(maxNum + 1).padStart(2, '0');
         fileName = `${nextNum}-${slugify(title)}.md`;
-        content = `# ${nextNum} — ${title}
+        content = `# ${title}
 
 > **Chapter:** ${folder}  
 > **Tags:** \`#revise\`
@@ -561,7 +738,7 @@ Explanation: Direct sum is $\{a\} + \{b\} = \{a + b\}$.
       const chDir = safeResolve(NOTEBOOK_DIR, folder);
       await fs.mkdir(path.join(chDir, 'assets'), { recursive: true });
 
-      const flashContent = `# Chapter ${nextNum}: ${title} — Compact Revision Sheet
+      const flashContent = `# ${title} — Compact Revision Sheet
 
 > **1-Page Revision:** Scan all three tables below before mocks or on exam morning.
 

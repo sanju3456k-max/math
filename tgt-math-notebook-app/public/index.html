@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" id="themeColorMeta" content="#ffffff" />
+  <meta name="theme-color" id="themeColorMeta" content="#fafaf9" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -17,12 +17,33 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <section id="authGate" class="auth-gate hidden" aria-label="Unlock Notebook">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/icon.svg" alt="" class="brand-logo-img" width="24" height="24" />
+        <span>TGT Math Notebook</span>
+      </div>
+      <div class="home-kicker">Welcome · Private Workspace</div>
+      <h1>Master Cadre Mathematics</h1>
+      <p>Enter your notebook passcode to unlock and load your study workspace.</p>
+      <form id="authForm" class="auth-form">
+        <div class="auth-input-wrap">
+          <input id="authPassInput" type="password" placeholder="Enter passcode..." autocomplete="current-password" required />
+          <button type="button" id="authEyeBtn" class="icon-btn" title="Show or hide passcode" aria-label="Toggle passcode visibility">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div id="authError" class="auth-error hidden"></div>
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary auth-unlock-btn">Unlock Notebook</button>
+      </form>
+    </div>
+  </section>
+  <div id="appShell" class="app-shell hidden">
     <div id="backdrop" class="backdrop hidden"></div>
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <div class="brand" id="brandHomeBtn" role="button" tabindex="0" title="Go to Welcome Homepage">
-          <span class="brand-dot"></span>
+          <img src="/icon.svg" alt="" class="brand-logo-img" width="22" height="22" />
           <span>TGT Math Notebook</span>
         </div>
         <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Close menu">✕</button>
@@ -85,12 +106,20 @@
               <button id="mobileFlashBtn" class="more-item mobile-only">Flash Mode</button>
               <button id="mobileEditBtn" class="more-item mobile-only">Edit Note</button>
               <button id="mobilePrintBtn" class="more-item mobile-only">Print / PDF</button>
-              <button id="mobileExportBtn" class="more-item mobile-only">Export HTML</button>
               <div class="more-divider mobile-only"></div>
+              <button id="menuImportBtn" class="more-item">Import File (.md / .html)</button>
+              <button id="menuExportMdBtn" class="more-item" disabled>Export File (.md)</button>
+              <button id="menuExportHtmlBtn" class="more-item" disabled>Export File (.html)</button>
+              <button id="menuExportChapterZipBtn" class="more-item" disabled>Export Chapter (.zip)</button>
+              <button id="menuExportChapterHtmlBtn" class="more-item" disabled>Export Chapter (.html)</button>
+              <div class="more-divider"></div>
               <button id="menuSyncBtn" class="more-item">Sync from Server</button>
               <button id="menuRenameBtn" class="more-item" disabled>Rename File</button>
               <button id="menuDeleteBtn" class="more-item more-item-danger" disabled>Delete File</button>
+              <div class="more-divider"></div>
+              <button id="menuLockBtn" class="more-item">Lock Notebook</button>
             </div>
+            <input id="importFileInput" type="file" accept=".md,.markdown,.txt,.html,.htm" multiple class="hidden" />
           </div>
         </div>
       </header>
@@ -181,6 +210,33 @@
         <div class="modal-footer">
           <button type="button" id="cancelModalBtn" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Save to Notebook</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="importModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="importModalTitle">Import Notes (.md / .html)</h2>
+        <button id="closeImportModalBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="importForm" class="modal-form">
+        <label>
+          Target Chapter
+          <select id="importChapterSelect" required></select>
+        </label>
+        <label>
+          Import As
+          <select id="importKindSelect">
+            <option value="note">Topic Note (.md)</option>
+            <option value="qbank">Question Bank (99-*.md)</option>
+          </select>
+        </label>
+        <p class="import-security-note">Security: Scripts, iframes, event handlers, and executable files are automatically blocked &amp; sanitized.</p>
+        <div class="modal-footer">
+          <button type="button" id="cancelImportModalBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Choose File(s)…</button>
         </div>
       </form>
     </div>

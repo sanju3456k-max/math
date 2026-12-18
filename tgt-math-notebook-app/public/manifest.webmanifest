@@ -4,8 +4,8 @@
   "description": "Master Cadre & TGT Math 28-Chapter Digital Notebook, Compact Revision & Mock Question Bank",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#fafaf9",
+  "theme_color": "#fafaf9",
   "orientation": "any",
   "icons": [
     {

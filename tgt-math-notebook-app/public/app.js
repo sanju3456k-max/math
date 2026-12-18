@@ -49,7 +49,18 @@ const el = {
   mobileFlashBtn: document.getElementById('mobileFlashBtn'),
   mobileEditBtn: document.getElementById('mobileEditBtn'),
   mobilePrintBtn: document.getElementById('mobilePrintBtn'),
-  mobileExportBtn: document.getElementById('mobileExportBtn'),
+  menuImportBtn: document.getElementById('menuImportBtn'),
+  menuExportMdBtn: document.getElementById('menuExportMdBtn'),
+  menuExportHtmlBtn: document.getElementById('menuExportHtmlBtn'),
+  menuExportChapterZipBtn: document.getElementById('menuExportChapterZipBtn'),
+  menuExportChapterHtmlBtn: document.getElementById('menuExportChapterHtmlBtn'),
+  importFileInput: document.getElementById('importFileInput'),
+  importModal: document.getElementById('importModal'),
+  closeImportModalBtn: document.getElementById('closeImportModalBtn'),
+  cancelImportModalBtn: document.getElementById('cancelImportModalBtn'),
+  importForm: document.getElementById('importForm'),
+  importChapterSelect: document.getElementById('importChapterSelect'),
+  importKindSelect: document.getElementById('importKindSelect'),
   menuSyncBtn: document.getElementById('menuSyncBtn'),
   menuRenameBtn: document.getElementById('menuRenameBtn'),
   menuDeleteBtn: document.getElementById('menuDeleteBtn'),
@@ -96,13 +107,16 @@ function toggleSidebar(open) {
 }
 
 if (el.backdrop) {
-  const closeDrawerOnly = (e) => {
+  el.backdrop.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
+  el.backdrop.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     toggleSidebar(false);
-  };
-  el.backdrop.addEventListener('pointerdown', closeDrawerOnly);
-  el.backdrop.addEventListener('click', closeDrawerOnly);
+    document.body.classList.add('drawer-closing');
+    setTimeout(() => document.body.classList.remove('drawer-closing'), 350);
+  });
 }
 
 document.addEventListener('keydown', (e) => {
@@ -128,8 +142,12 @@ function updateMobileNavState() {
   const subBar = document.getElementById('subpageBar');
   if (subBar) subBar.classList.toggle('hidden', !isSubpage);
   if (el.mobileEditBtn) el.mobileEditBtn.disabled = el.editBtn.disabled;
-  if (el.mobileExportBtn) el.mobileExportBtn.disabled = el.exportBtn.disabled;
   const isChapterFile = Boolean(state.currentPath && state.currentPath.includes('/') && !state.currentPath.startsWith('__'));
+  const hasOpenNote = Boolean(state.currentPath && !state.currentPath.startsWith('__') && state.currentContent);
+  if (el.menuExportMdBtn) el.menuExportMdBtn.disabled = !hasOpenNote;
+  if (el.menuExportHtmlBtn) el.menuExportHtmlBtn.disabled = !hasOpenNote;
+  if (el.menuExportChapterZipBtn) el.menuExportChapterZipBtn.disabled = !state.currentChapter;
+  if (el.menuExportChapterHtmlBtn) el.menuExportChapterHtmlBtn.disabled = !state.currentChapter;
   if (el.menuRenameBtn) el.menuRenameBtn.disabled = !isChapterFile;
   if (el.menuDeleteBtn) el.menuDeleteBtn.disabled = !isChapterFile;
 }
@@ -141,6 +159,67 @@ function resetContentScroll() {
   requestAnimationFrame(() => {
     if (el.contentArea) el.contentArea.scrollTop = 0;
   });
+}
+
+// Route-Keyed Scroll Position State Machine
+const scrollMemory = new Map();
+let cancelPendingScrollRestore = null;
+
+function getCurrentScrollKey() {
+  if (state.view === 'home') return '#home';
+  if (state.currentPath) return String(state.currentPath);
+  return null;
+}
+
+function saveCurrentScrollPosition() {
+  if (!el.contentArea || document.body.classList.contains('is-editing')) return;
+  const key = getCurrentScrollKey();
+  if (!key) return;
+  scrollMemory.set(key, el.contentArea.scrollTop || 0);
+}
+
+function applyScrollPolicy({ restoreScroll = false, key = null } = {}) {
+  if (cancelPendingScrollRestore) {
+    cancelPendingScrollRestore();
+    cancelPendingScrollRestore = null;
+  }
+  if (!el.contentArea) return;
+  const targetKey = key || getCurrentScrollKey();
+  if (!restoreScroll || !targetKey || !scrollMemory.has(targetKey)) {
+    resetContentScroll();
+    return;
+  }
+  const targetTop = scrollMemory.get(targetKey) || 0;
+  let aborted = false;
+  const abort = () => { aborted = true; };
+  el.contentArea.addEventListener('wheel', abort, { passive: true, once: true });
+  el.contentArea.addEventListener('touchstart', abort, { passive: true, once: true });
+  const applyTop = () => {
+    if (aborted || !el.contentArea) return;
+    el.contentArea.scrollTo({ top: targetTop, behavior: 'instant' });
+    el.contentArea.scrollTop = targetTop;
+  };
+  applyTop();
+  const rafId = requestAnimationFrame(applyTop);
+  const timerId = setTimeout(applyTop, 65);
+  cancelPendingScrollRestore = () => {
+    aborted = true;
+    cancelAnimationFrame(rafId);
+    clearTimeout(timerId);
+    el.contentArea?.removeEventListener('wheel', abort);
+    el.contentArea?.removeEventListener('touchstart', abort);
+  };
+}
+
+if (el.contentArea) {
+  let scrollSaveRaf = 0;
+  el.contentArea.addEventListener('scroll', () => {
+    if (scrollSaveRaf) return;
+    scrollSaveRaf = requestAnimationFrame(() => {
+      scrollSaveRaf = 0;
+      saveCurrentScrollPosition();
+    });
+  }, { passive: true });
 }
 
 // Local-First Staged Images (zero upload until explicit Save)
@@ -302,21 +381,36 @@ function enhancePreviewCanvasImages(container) {
         });
       };
 
-      // Drag handle to resize freely
+      // Drag handle to resize freely (mouse + touch)
       handle.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const pid = e.pointerId;
+        try { handle.setPointerCapture(pid); } catch {}
         const startX = e.clientX;
+        const startY = e.clientY;
         const startW = wrap.getBoundingClientRect().width;
-        const parentW = container.clientWidth || 600;
+        const hostW = (wrap.parentElement && wrap.parentElement.clientWidth) || container.clientWidth || 600;
+        const isCentered = wrap.style.marginLeft === 'auto' && wrap.style.marginRight === 'auto';
+        const factor = isCentered ? 2 : 1;
+        let moved = false;
         const onMove = (ev) => {
-          const nextPx = Math.max(120, Math.min(parentW, startW + (ev.clientX - startX)));
-          const pct = Math.round((nextPx / parentW) * 100);
+          if (ev.pointerId !== undefined && pid !== undefined && ev.pointerId !== pid) return;
+          if (Math.abs(ev.clientX - startX) < 2 && Math.abs(ev.clientY - startY) < 2) return;
+          moved = true;
+          ev.preventDefault();
+          const dx = (ev.clientX - startX) * factor;
+          const nextPx = Math.max(80, Math.min(hostW, startW + dx));
+          const pct = Math.max(15, Math.min(100, Math.round((nextPx / hostW) * 100)));
           wrap.style.width = `${pct}%`;
         };
-        const onUp = () => {
+        const onUp = (ev) => {
+          if (ev && ev.pointerId !== undefined && pid !== undefined && ev.pointerId !== pid) return;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          try { handle.releasePointerCapture(pid); } catch {}
+          if (!moved) return;
           const finalW = wrap.style.width || '75%';
           updateCanvasImageAttrs(el.editorTextarea, fileKey, (alt, src) => {
             const cleanBase = alt.replace(/\|(?:w|align)=[^|\]]+/gi, '').trim();
@@ -326,6 +420,7 @@ function enhancePreviewCanvasImages(container) {
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       });
 
       // Drag image horizontally to snap Left / Center / Right
@@ -747,16 +842,22 @@ function resolveElevateBlock(rawBlock) {
         if (topic) topicSet.add(topic);
         if (subtopic) subtopicSet.add(subtopic);
 
-        const optTextLen = (txt) => String(txt || '')
-          .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1/$2')
-          .replace(/[$\\{}]/g, '')
-          .trim().length;
+        const optTextLen = (txt) => {
+          const s = String(txt || '');
+          if (/\\begin\{|\\pmatrix|\\bmatrix|\\vmatrix/i.test(s)) return 999;
+          return s
+            .replace(/\\(?:frac|dfrac|tfrac)\{([^}]*)\}\{([^}]*)\}/g, '$1/$2')
+            .replace(/\\(?:cos|sin|tan|cot|sec|csc|log|ln|lim|sqrt)/g, 'func')
+            .replace(/[$\\{}^_]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim().length;
+        };
         const optLens = options.map((o) => optTextLen(o.text));
         const maxOptLen = optLens.length ? Math.max(...optLens) : 0;
         const totalOptLen = optLens.reduce((a, b) => a + b, 0);
-        const autoOptClass = options.length <= 4 && maxOptLen <= 12 && totalOptLen <= 38
+        const autoOptClass = options.length <= 4 && maxOptLen <= 7 && totalOptLen <= 24
           ? 'qp-opts-4col'
-          : maxOptLen <= 34
+          : maxOptLen <= 18
           ? 'qp-opts-2col'
           : 'qp-opts-1col';
 
@@ -806,8 +907,7 @@ function resolveElevateBlock(rawBlock) {
       `).join('');
       const controlsHtml = `
         <div class="qp-controls">
-          <div class="qp-controls-left">
-            <span class="qp-count-badge" id="qpCountBadge">${parsedCards.length} Questions</span>
+          <div class="qp-controls-row1">
             <input type="search" class="qp-search-input" id="qpSearchInput" placeholder="Search questions..." aria-label="Search questions" />
             ${hasFilters ? `
               <div class="qp-filter-wrap">
@@ -838,25 +938,42 @@ function resolveElevateBlock(rawBlock) {
                 </div>
               </div>
             ` : ''}
+            <button type="button" class="btn btn-primary qp-test-launch-btn" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
           </div>
-          <div class="qp-controls-right">
-            <input type="text" class="qp-title-input" id="qpPrintTitleInput" value="${escapeHtml(paperTitle)}" placeholder="Paper Title..." aria-label="Custom Print Title" title="Custom Title for Print" />
-            ${paperHasVars ? `<button type="button" class="btn btn-ghost" id="qpRegenBtn" title="Generate new random variable values">New Variant</button>` : ''}
-            <button type="button" class="btn btn-ghost" id="qpShuffleBtn" title="Shuffle question order">Shuffle</button>
-            <button type="button" class="btn btn-ghost" id="qpToggleAllSolBtn" title="Show or hide all answers">Show Answers</button>
-            <button type="button" class="btn btn-ghost" id="qpTestModeBtn" title="Attempt filtered questions in blind Test Mode">Test Mode</button>
-            <select class="qp-filter-select" id="qpOptLayout" aria-label="Options Layout" title="Options Grid Layout">
-              <option value="auto">Options: Auto Fit</option>
-              <option value="4col">Options: 4 in Row</option>
-              <option value="2col">Options: 2×2 Grid</option>
-              <option value="flow">Options: Consecutive</option>
-            </select>
-            <select class="qp-filter-select" id="qpPrintMode" aria-label="Print Answer Key Mode" title="Print Answer Key Option">
-              <option value="none">Print: Question Paper Only</option>
-              <option value="key">Print: + Answer Key Table</option>
-              <option value="key-exp">Print: + Answer Key &amp; Explanations</option>
-            </select>
-            <button type="button" class="btn btn-primary" id="qpPrintBtn">Print Paper</button>
+          <div class="qp-controls-row2">
+            <span class="qp-count-badge" id="qpCountBadge">${parsedCards.length} Questions</span>
+            <div class="qp-utility-pills">
+              ${paperHasVars ? `<button type="button" class="btn btn-ghost" id="qpRegenBtn" title="Generate new random variable values">New Variant</button>` : ''}
+              <button type="button" class="btn btn-ghost" id="qpShuffleBtn" title="Shuffle question order">Shuffle</button>
+              <button type="button" class="btn btn-ghost" id="qpToggleAllSolBtn" title="Show or hide all answers">Show Answers</button>
+              <div class="qp-settings-wrap">
+                <button type="button" class="btn btn-ghost" id="qpSettingsBtn" title="Paper & Print Options">Paper ▾</button>
+                <div class="qp-settings-panel hidden" id="qpSettingsPanel">
+                  <div class="qp-filter-group">
+                    <div class="qp-filter-title">Print Paper Title</div>
+                    <input type="text" class="qp-title-input" id="qpPrintTitleInput" value="${escapeHtml(paperTitle)}" placeholder="Paper Title..." aria-label="Custom Print Title" />
+                  </div>
+                  <div class="qp-filter-group">
+                    <div class="qp-filter-title">Options Layout</div>
+                    <select class="qp-filter-select" id="qpOptLayout" aria-label="Options Layout">
+                      <option value="auto">Options: Auto Fit</option>
+                      <option value="4col">Options: 4 in Row</option>
+                      <option value="2col">Options: 2×2 Grid</option>
+                      <option value="flow">Options: Consecutive</option>
+                    </select>
+                  </div>
+                  <div class="qp-filter-group">
+                    <div class="qp-filter-title">Print Answer Key</div>
+                    <select class="qp-filter-select" id="qpPrintMode" aria-label="Print Answer Key Mode">
+                      <option value="none">Question Paper Only</option>
+                      <option value="key">+ Answer Key Table</option>
+                      <option value="key-exp">+ Key &amp; Explanations</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="qpPrintBtn">Print Paper</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -1016,24 +1133,37 @@ function resolveElevateBlock(rawBlock) {
         });
 
         const total = visibleItems.length;
+        const attempted = correctCount + wrongCount;
         const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+        const attemptAccuracy = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
+        const okPct = total > 0 ? (correctCount / total) * 100 : 0;
+        const badPct = total > 0 ? (wrongCount / total) * 100 : 0;
+        const perfTag = accuracy >= 80 ? 'Excellent' : accuracy >= 55 ? 'Good Effort' : 'Needs Revision';
         if (testResultEl) {
           testResultEl.innerHTML = `
             <div class="qp-result-head">
-              <div>
-                <div class="home-kicker">Mini Test Result</div>
-                <h3>Score: ${correctCount} / ${total} (${accuracy}%) · Time ${formatTimer(testSeconds)}</h3>
+              <div class="qp-result-title-group">
+                <div class="qp-result-badges">
+                  <span class="qp-result-kicker">Performance Summary</span>
+                  <span class="qp-result-pill">${perfTag}</span>
+                </div>
+                <h3>${correctCount} <span class="qp-result-of">/ ${total}</span> <span class="qp-result-pct">(${accuracy}%)</span></h3>
+                <div class="qp-result-sub">Time: ${formatTimer(testSeconds)} · Attempt Accuracy: ${attemptAccuracy}%</div>
               </div>
               <div class="qp-result-actions">
                 <button type="button" class="btn btn-ghost" id="qpRetakeTestBtn">Retake</button>
-                <button type="button" class="btn btn-primary" id="qpFinishExitBtn">Exit Test Mode</button>
+                <button type="button" class="btn btn-primary" id="qpFinishExitBtn">Exit Test</button>
               </div>
+            </div>
+            <div class="qp-result-bar" aria-label="Score breakdown">
+              <span class="qp-bar-ok" style="width:${okPct.toFixed(1)}%"></span>
+              <span class="qp-bar-bad" style="width:${badPct.toFixed(1)}%"></span>
             </div>
             <div class="qp-result-grid">
               <div class="qp-result-stat stat-ok"><strong>${correctCount}</strong><span>Correct</span></div>
               <div class="qp-result-stat stat-bad"><strong>${wrongCount}</strong><span>Wrong</span></div>
-              <div class="qp-result-stat"><strong>${unattemptedCount}</strong><span>Unattempted</span></div>
-              <div class="qp-result-stat"><strong>${accuracy}%</strong><span>Accuracy</span></div>
+              <div class="qp-result-stat"><strong>${unattemptedCount}</strong><span>Skipped</span></div>
+              <div class="qp-result-stat"><strong>${formatTimer(testSeconds)}</strong><span>Time</span></div>
             </div>
           `;
           testResultEl.classList.remove('hidden');
@@ -1215,6 +1345,17 @@ function resolveElevateBlock(rawBlock) {
           container.querySelectorAll('.qp-sol').forEach((d) => { d.open = allOpen; });
           toggleAllBtn.textContent = allOpen ? 'Hide Answers' : 'Show Answers';
         };
+      }
+      const settingsBtn = container.querySelector('#qpSettingsBtn');
+      const settingsPanel = container.querySelector('#qpSettingsPanel');
+      if (settingsBtn && settingsPanel) {
+        settingsBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (filterPanel) filterPanel.classList.add('hidden');
+          settingsPanel.classList.toggle('hidden');
+        };
+        settingsPanel.onclick = (e) => e.stopPropagation();
+        document.addEventListener('click', () => settingsPanel.classList.add('hidden'));
       }
 
       if (filterBtn && filterPanel) {
@@ -1562,14 +1703,14 @@ function setBreadcrumb(parts) {
     .join('');
 
   el.breadcrumb.querySelectorAll('[data-crumb-folder]').forEach((btn) => {
-    btn.onclick = () => loadChapterFolder(btn.dataset.crumbFolder);
+    btn.onclick = () => loadChapterFolder(btn.dataset.crumbFolder, true, 'notes', true);
   });
   el.breadcrumb.querySelectorAll('[data-crumb-home]').forEach((btn) => {
-    btn.onclick = () => showHome(true);
+    btn.onclick = () => showHome(true, true);
   });
 }
 
-function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, showPrint = true }) {
+function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, showPrint = true, showExport = false }) {
   if (!el.contentArea || !el.readerView) return;
   let bar = document.getElementById('subpageBar');
   if (!bar) {
@@ -1578,6 +1719,7 @@ function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, sho
     bar.className = 'subpage-bar hidden';
     el.contentArea.insertBefore(bar, el.readerView);
   }
+  const hasMenuItems = showEdit || showExport || showPrint;
   bar.innerHTML = `
     <div class="subpage-left">
       <button type="button" class="icon-btn" id="subpageBackBtn" title="Back" aria-label="Back">
@@ -1587,21 +1729,47 @@ function setSubpageBar({ title, onBack, showFlash = false, showEdit = false, sho
     </div>
     <div class="subpage-actions">
       ${showFlash ? `<button type="button" class="btn btn-ghost ${state.flashMode ? 'active' : ''}" id="subpageFlashBtn">Flash</button>` : ''}
-      ${showEdit ? `<button type="button" class="btn btn-ghost" id="subpageEditBtn">Edit</button>` : ''}
-      ${showPrint ? `<button type="button" class="icon-btn" id="subpagePrintBtn" title="Print" aria-label="Print"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg></button>` : ''}
+      ${hasMenuItems ? `
+        <div class="subpage-more-wrap">
+          <button type="button" class="icon-btn" id="subpageMoreBtn" title="Options" aria-label="Page options">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
+          </button>
+          <div id="subpageMoreMenu" class="more-menu hidden">
+            ${showEdit ? `<button type="button" class="more-item" id="subpageEditBtn">Edit Note</button>` : ''}
+            ${showPrint ? `<button type="button" class="more-item" id="subpagePrintBtn">Print / PDF</button>` : ''}
+            ${showExport ? `<button type="button" class="more-item" id="subpageExportMdBtn">Export (.md)</button>` : ''}
+            ${showExport ? `<button type="button" class="more-item" id="subpageExportHtmlBtn">Export (.html)</button>` : ''}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
   const backBtn = bar.querySelector('#subpageBackBtn');
   if (backBtn) backBtn.onclick = onBack;
   const fBtn = bar.querySelector('#subpageFlashBtn');
   if (fBtn) fBtn.onclick = () => { el.flashModeBtn.click(); fBtn.classList.toggle('active', state.flashMode); };
+  const moreBtn = bar.querySelector('#subpageMoreBtn');
+  const moreMenu = bar.querySelector('#subpageMoreMenu');
+  if (moreBtn && moreMenu) {
+    moreBtn.onclick = (e) => {
+      e.stopPropagation();
+      moreMenu.classList.toggle('hidden');
+    };
+    moreMenu.onclick = (e) => e.stopPropagation();
+    document.addEventListener('click', () => moreMenu.classList.add('hidden'));
+  }
   const eBtn = bar.querySelector('#subpageEditBtn');
-  if (eBtn) eBtn.onclick = () => openEditor();
+  if (eBtn) eBtn.onclick = () => { moreMenu?.classList.add('hidden'); openEditor(); };
   const pBtn = bar.querySelector('#subpagePrintBtn');
-  if (pBtn) pBtn.onclick = () => window.print();
+  if (pBtn) pBtn.onclick = () => { moreMenu?.classList.add('hidden'); window.print(); };
+  const exMdBtn = bar.querySelector('#subpageExportMdBtn');
+  if (exMdBtn) exMdBtn.onclick = () => { moreMenu?.classList.add('hidden'); exportSingleMarkdown(state.currentPath, state.currentContent); };
+  const exHtmlBtn = bar.querySelector('#subpageExportHtmlBtn');
+  if (exHtmlBtn) exHtmlBtn.onclick = () => { moreMenu?.classList.add('hidden'); exportSingleHtml(state.currentPath, state.currentContent); };
 }
 
-function loadGlobalSyllabusIndex(pushHash = true) {
+function loadGlobalSyllabusIndex(pushHash = true, restoreScroll = false) {
+  saveCurrentScrollPosition();
   const chapters = state.index?.chapters || [];
   state.view = 'reader';
   state.currentPath = 'syllabus-index.md';
@@ -1677,21 +1845,22 @@ function loadGlobalSyllabusIndex(pushHash = true) {
   }
   setSubpageBar({
     title: 'Master Syllabus Index',
-    onBack: () => showHome(true),
+    onBack: () => showHome(true, true),
     showFlash: false,
     showEdit: false,
     showPrint: true,
   });
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
-async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true, forceRefresh = false) {
+async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pushHash = true, forceRefresh = false, restoreScroll = false) {
   if (relPath === 'syllabus-index.md' && !forceRefresh && state.index) {
-    loadGlobalSyllabusIndex(pushHash);
+    loadGlobalSyllabusIndex(pushHash, restoreScroll);
     return;
   }
+  saveCurrentScrollPosition();
   let content = !forceRefresh ? getCachedFile(relPath) : null;
   let updatedAt = '';
   try { updatedAt = localStorage.getItem(`tgt-cache:file-meta:${relPath}`) || ''; } catch {}
@@ -1736,7 +1905,7 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
   const activeCh = state.currentChapter
     ? state.index?.chapters?.find((c) => c.folder === state.currentChapter)
     : null;
-  const cleanDocTitle = docTitle.replace(/^Chapter\s+\d+:\s*/i, '').trim();
+  const cleanDocTitle = docTitle.replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || docTitle;
   if (activeCh) {
     setBreadcrumb([
       { label: `Ch ${activeCh.id}`, folder: activeCh.folder },
@@ -1760,10 +1929,11 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
   const subTitle = fileTitleMeta || cleanDocTitle;
   setSubpageBar({
     title: subTitle,
-    onBack: () => activeCh ? loadChapterFolder(activeCh.folder, true, isQbFile ? 'qbank' : 'notes') : showHome(true),
+    onBack: () => activeCh ? loadChapterFolder(activeCh.folder, true, isQbFile ? 'qbank' : 'notes', true) : showHome(true, true),
     showFlash: !isQbFile && Boolean(activeCh),
     showEdit: true,
     showPrint: true,
+    showExport: true,
   });
   renderSidebar();
 
@@ -1781,12 +1951,13 @@ async function loadFile(relPath, chapterFolder = null, scrollHeading = null, pus
       });
     }
   } else {
-    resetContentScroll();
+    applyScrollPolicy({ restoreScroll });
   }
   updateMobileNavState();
 }
 
-function loadChapterIndex(chapterFolder) {
+function loadChapterIndex(chapterFolder, restoreScroll = false) {
+  saveCurrentScrollPosition();
   const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
   if (!ch) return;
 
@@ -1851,17 +2022,18 @@ function loadChapterIndex(chapterFolder) {
 
   setSubpageBar({
     title: `Ch ${ch.id} — Map`,
-    onBack: () => loadChapterFolder(ch.folder, true),
+    onBack: () => loadChapterFolder(ch.folder, true, 'notes', true),
     showFlash: false,
     showEdit: false,
     showPrint: true,
   });
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
-async function loadChapterTricks(chapterFolder) {
+async function loadChapterTricks(chapterFolder, restoreScroll = false) {
+  saveCurrentScrollPosition();
   const res = await fetch(`/api/chapter-tricks?chapter=${encodeURIComponent(chapterFolder)}`);
   const data = await res.json();
   if (data.error) {
@@ -1891,14 +2063,14 @@ async function loadChapterTricks(chapterFolder) {
   renderMarkdownInto(el.readerView, state.currentContent, state.currentChapter);
   setSubpageBar({
     title: chObj ? `Ch ${chObj.id} — Tricks (${data.totalTricks})` : `Tricks (${data.totalTricks})`,
-    onBack: () => loadChapterFolder(chapterFolder, true),
+    onBack: () => loadChapterFolder(chapterFolder, true, 'notes', true),
     showFlash: false,
     showEdit: false,
     showPrint: true,
   });
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
 function populateModalSelectors() {
@@ -1989,7 +2161,7 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);
   if (el.themeColorMeta) {
-    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#ffffff' : '#0b1120');
+    el.themeColorMeta.setAttribute('content', theme === 'light' ? '#fafaf9' : '#141518');
   }
   el.themeToggleBtn.innerHTML = theme === 'light' ? MOON_SVG : SUN_SVG;
   el.themeToggleBtn.title = theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
@@ -2017,7 +2189,11 @@ if (el.moreMenuBtn) {
   if (el.mobileFlashBtn) el.mobileFlashBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.flashModeBtn.click(); };
   el.mobileEditBtn.onclick = () => { el.moreMenu.classList.add('hidden'); openEditor(); };
   el.mobilePrintBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.printBtn.click(); };
-  el.mobileExportBtn.onclick = () => { el.moreMenu.classList.add('hidden'); el.exportBtn.click(); };
+  if (el.menuImportBtn) el.menuImportBtn.onclick = () => { el.moreMenu.classList.add('hidden'); openImportFlow(); };
+  if (el.menuExportMdBtn) el.menuExportMdBtn.onclick = () => { el.moreMenu.classList.add('hidden'); exportSingleMarkdown(state.currentPath, state.currentContent); };
+  if (el.menuExportHtmlBtn) el.menuExportHtmlBtn.onclick = () => { el.moreMenu.classList.add('hidden'); exportSingleHtml(state.currentPath, state.currentContent); };
+  if (el.menuExportChapterZipBtn) el.menuExportChapterZipBtn.onclick = () => { el.moreMenu.classList.add('hidden'); exportChapterMarkdownZip(state.currentChapter); };
+  if (el.menuExportChapterHtmlBtn) el.menuExportChapterHtmlBtn.onclick = () => { el.moreMenu.classList.add('hidden'); exportChapterHtml(state.currentChapter); };
   if (el.menuRenameBtn) el.menuRenameBtn.onclick = () => { el.moreMenu.classList.add('hidden'); renameFileFlow(state.currentPath); };
   if (el.menuDeleteBtn) el.menuDeleteBtn.onclick = () => { el.moreMenu.classList.add('hidden'); deleteFileFlow(state.currentPath); };
 }
@@ -2466,8 +2642,447 @@ el.printBtn.onclick = () => window.print();
 
 el.exportBtn.onclick = () => {
   if (!state.currentChapter) return;
-  window.location.href = `/api/export?chapter=${encodeURIComponent(state.currentChapter)}`;
+  exportChapterHtml(state.currentChapter);
 };
+
+// ===== Secure File Import (.md / .html) & Full Markdown/HTML/ZIP Export =====
+const importContext = { chapter: null, kind: 'note' };
+
+function triggerDownload(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 500);
+}
+
+async function fetchNoteContentForExport(relPath) {
+  const cached = getCachedFile(relPath);
+  if (cached !== null) return cached;
+  const res = await fetch(`/api/file?path=${encodeURIComponent(relPath)}`);
+  if (!res.ok) throw new Error(`Failed to fetch ${relPath}`);
+  const data = await res.json();
+  const content = String(data.content || '');
+  setCachedFile(relPath, content);
+  return content;
+}
+
+async function exportSingleMarkdown(relPath, contentOverride = null) {
+  if (!relPath || relPath.startsWith('__')) return;
+  try {
+    const content = contentOverride !== null ? String(contentOverride) : await fetchNoteContentForExport(relPath);
+    const base = relPath.split('/').pop() || 'note.md';
+    const filename = base.endsWith('.md') ? base : `${base}.md`;
+    triggerDownload(filename, new Blob([content], { type: 'text/markdown;charset=utf-8' }));
+    showToast(`Exported ${filename}`);
+  } catch (err) {
+    showToast(err.message || 'Export failed');
+  }
+}
+
+function buildStandaloneHtmlDocument(title, sections) {
+  const bodyHtml = sections.map((sec) => {
+    const rawHtml = typeof marked !== 'undefined' ? marked.parse(sec.md || '') : `<pre>${escapeHtml(sec.md || '')}</pre>`;
+    return `<section class="export-section">${rawHtml}</section>`;
+  }).join('\n');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)} — TGT Math Notebook</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    :root { --bg: #ffffff; --surface: #f8fafc; --border: #e2e8f0; --text: #0f172a; --accent: #0284c7; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); max-width: 900px; margin: 0 auto; padding: 20px; line-height: 1.65; }
+    h1, h2, h3 { color: var(--accent); margin-top: 1.4em; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; }
+    th { background: var(--surface); font-weight: 600; }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+    summary { cursor: pointer; font-weight: 600; color: #059669; }
+    img, svg { max-width: 100%; height: auto; border-radius: 8px; }
+    .export-section { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 28px; }
+    .export-section:last-child { border-bottom: none; }
+    code { background: var(--surface); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+    pre { background: var(--surface); padding: 12px; border-radius: 8px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  ${bodyHtml}
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"><\/script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"><\/script>
+</body>
+</html>`;
+}
+
+async function exportSingleHtml(relPath, contentOverride = null) {
+  if (!relPath || relPath.startsWith('__')) return;
+  try {
+    const content = contentOverride !== null ? String(contentOverride) : await fetchNoteContentForExport(relPath);
+    const base = (relPath.split('/').pop() || 'note').replace(/\.md$/i, '');
+    const titleMatch = content.match(/^#\s+(.+)$/m);
+    const title = titleMatch ? titleMatch[1].trim() : base;
+    const html = buildStandaloneHtmlDocument(title, [{ file: base, md: content }]);
+    triggerDownload(`${base}.html`, new Blob([html], { type: 'text/html;charset=utf-8' }));
+    showToast(`Exported ${base}.html`);
+  } catch (err) {
+    showToast(err.message || 'HTML export failed');
+  }
+}
+
+async function exportChapterHtml(chapterFolder) {
+  const ch = state.index?.chapters?.find((c) => c.folder === chapterFolder);
+  if (!ch) return;
+  try {
+    showToast('Preparing Chapter HTML...');
+    const sections = [];
+    for (const t of ch.topics) {
+      const md = await fetchNoteContentForExport(t.relPath);
+      sections.push({ file: t.file, md });
+    }
+    const html = buildStandaloneHtmlDocument(`Ch ${ch.id} — ${ch.title}`, sections);
+    triggerDownload(`${ch.folder}.html`, new Blob([html], { type: 'text/html;charset=utf-8' }));
+    showToast(`Exported ${ch.folder}.html`);
+  } catch (err) {
+    showToast(err.message || 'Chapter HTML export failed');
+  }
+}
+
+/** Zero-dependency Store-mode ZIP builder for exporting a full chapter + all its .md files. */
+function buildZipBlob(entries) {
+  const crcTable = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[i] = c >>> 0;
+  }
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const enc = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = enc.encode(entry.name);
+    const dataBytes = enc.encode(entry.content);
+    const crc = crc32(dataBytes);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true); // Store (no compression)
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    localParts.push(lh, dataBytes);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centralParts.push(ch);
+
+    offset += lh.length + dataBytes.length;
+  }
+
+  const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+}
+
+async function exportChapterMarkdownZip(chapterFolder) {
+  const ch = state.index?.chapters?.find((c) => c.folder === chapterFolder);
+  if (!ch) return;
+  try {
+    showToast('Bundling chapter Markdown files...');
+    const entries = [];
+    for (const t of ch.topics) {
+      const md = await fetchNoteContentForExport(t.relPath);
+      entries.push({ name: `${ch.folder}/${t.file}`, content: md });
+    }
+    const zipBlob = buildZipBlob(entries);
+    triggerDownload(`${ch.folder}.zip`, zipBlob);
+    showToast(`Exported ${ch.folder}.zip (${entries.length} files)`);
+  } catch (err) {
+    showToast(err.message || 'Chapter ZIP export failed');
+  }
+}
+
+function sanitizeMarkdownClient(raw) {
+  let stripped = 0;
+  const count = (str, re, rep = '') => str.replace(re, () => { stripped += 1; return rep; });
+  let clean = String(raw || '');
+  clean = count(clean, /<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  clean = count(clean, /<\/?script\b[^>]*>/gi, '');
+  clean = count(clean, /<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '');
+  clean = count(clean, /<object\b[^>]*>[\s\S]*?<\/object>/gi, '');
+  clean = count(clean, /<applet\b[^>]*>[\s\S]*?<\/applet>/gi, '');
+  clean = count(clean, /<\/?(?:iframe|object|embed|applet|base|foreignObject)\b[^>]*>/gi, '');
+  clean = count(clean, /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  clean = count(clean, /(href|src|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html)[^"']*\2/gi, '$1="#"');
+  return { content: clean.trim(), stripped };
+}
+
+function sanitizeAndConvertHtmlToMarkdown(rawHtml, fallbackTitle) {
+  const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+  let stripped = 0;
+  const blockedTags = 'script,iframe,object,embed,applet,form,input,button,textarea,select,base,meta,link,style,noscript,template,foreignObject';
+  doc.querySelectorAll(blockedTags).forEach((node) => {
+    stripped += 1;
+    node.remove();
+  });
+  doc.querySelectorAll('*').forEach((node) => {
+    for (const attr of Array.from(node.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value || '').trim();
+      if (name.startsWith('on')) {
+        node.removeAttribute(attr.name);
+        stripped += 1;
+      } else if (['href', 'src', 'action', 'formaction', 'xlink:href'].includes(name)) {
+        if (/^(?:javascript|vbscript|data:(?!image\/(?:png|jpeg|jpg|webp)\b))/i.test(val)) {
+          node.removeAttribute(attr.name);
+          stripped += 1;
+        }
+      }
+    }
+  });
+
+  const inlineText = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = node.tagName.toLowerCase();
+    const inner = Array.from(node.childNodes).map(inlineText).join('');
+    if (tag === 'br') return '\n';
+    if (tag === 'strong' || tag === 'b') return inner.trim() ? `**${inner.trim()}**` : '';
+    if (tag === 'em' || tag === 'i') return inner.trim() ? `*${inner.trim()}*` : '';
+    if (tag === 'code' && node.parentElement?.tagName.toLowerCase() !== 'pre') return `\`${inner.replace(/`/g, '')}\``;
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || '';
+      return href && !href.startsWith('#blocked') ? `[${inner.trim() || href}](${href})` : inner;
+    }
+    if (tag === 'img') {
+      const src = node.getAttribute('src') || '';
+      const alt = (node.getAttribute('alt') || 'image').replace(/[\[\]]/g, '');
+      return src ? `![${alt}](${src})` : '';
+    }
+    return inner;
+  };
+
+  const blockToMd = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const t = (node.textContent || '').replace(/\s+/g, ' ').trim();
+      return t ? `${t}\n\n` : '';
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = node.tagName.toLowerCase();
+    if (/^h[1-6]$/.test(tag)) {
+      const level = Number(tag[1]);
+      return `${'#'.repeat(level)} ${inlineText(node).trim()}\n\n`;
+    }
+    if (tag === 'p') {
+      const t = inlineText(node).trim();
+      return t ? `${t}\n\n` : '';
+    }
+    if (tag === 'pre') {
+      return `\`\`\`\n${(node.textContent || '').trim()}\n\`\`\`\n\n`;
+    }
+    if (tag === 'blockquote') {
+      const lines = Array.from(node.childNodes).map(blockToMd).join('').trim().split('\n');
+      return `${lines.map((l) => `> ${l}`).join('\n')}\n\n`;
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      const items = Array.from(node.children).filter((c) => c.tagName.toLowerCase() === 'li');
+      return items.map((li, idx) => `${tag === 'ol' ? `${idx + 1}.` : '-'} ${inlineText(li).trim()}`).join('\n') + '\n\n';
+    }
+    if (tag === 'table') {
+      const rows = Array.from(node.querySelectorAll('tr')).map((tr) =>
+        Array.from(tr.children).map((cell) => inlineText(cell).replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim())
+      ).filter((r) => r.length > 0);
+      if (!rows.length) return '';
+      const cols = Math.max(...rows.map((r) => r.length));
+      const padRow = (r) => `| ${Array.from({ length: cols }, (_, i) => r[i] || '').join(' | ')} |`;
+      const sep = `| ${Array.from({ length: cols }, () => '---').join(' | ')} |`;
+      return [padRow(rows[0]), sep, ...rows.slice(1).map(padRow)].join('\n') + '\n\n';
+    }
+    if (tag === 'details') {
+      const summary = node.querySelector('summary')?.textContent?.trim() || 'Details';
+      const clone = node.cloneNode(true);
+      clone.querySelector('summary')?.remove();
+      const body = Array.from(clone.childNodes).map(blockToMd).join('').trim();
+      return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>\n\n`;
+    }
+    if (tag === 'hr') return '---\n\n';
+    return Array.from(node.childNodes).map(blockToMd).join('');
+  };
+
+  let md = Array.from(doc.body?.childNodes || []).map(blockToMd).join('').replace(/\n{3,}/g, '\n\n').trim();
+  if (md && !/^#\s+/m.test(md)) {
+    const docTitle = doc.title?.trim() || fallbackTitle;
+    md = `# ${docTitle}\n\n${md}`;
+  }
+  return { content: md, stripped };
+}
+
+async function processImportedFiles(fileList, chapterFolder, kind = 'note') {
+  const files = Array.from(fileList || []).slice(0, 20);
+  if (!files.length) return;
+  if (!chapterFolder) {
+    showToast('Please select a target chapter first');
+    return;
+  }
+
+  let imported = 0;
+  let totalStripped = 0;
+  let lastRelPath = null;
+  const rejected = [];
+
+  for (const file of files) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['md', 'markdown', 'txt', 'html', 'htm'].includes(ext)) {
+      rejected.push(`${file.name} (unsupported type)`);
+      continue;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      rejected.push(`${file.name} (> 2 MB)`);
+      continue;
+    }
+    const rawText = await file.text();
+    if (rawText.includes('\u0000') || /^(MZ\x90\x00|\x7fELF)/.test(rawText)) {
+      rejected.push(`${file.name} (binary/executable blocked)`);
+      continue;
+    }
+
+    const baseTitle = file.name.replace(/\.(md|markdown|txt|html|htm)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Imported Note';
+    const converted = (ext === 'html' || ext === 'htm')
+      ? sanitizeAndConvertHtmlToMarkdown(rawText, baseTitle)
+      : sanitizeMarkdownClient(rawText);
+    totalStripped += converted.stripped;
+    if (!converted.content.trim()) {
+      rejected.push(`${file.name} (empty after sanitization)`);
+      continue;
+    }
+
+    const res = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chapter: chapterFolder,
+        filename: file.name,
+        content: converted.content,
+        kind,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      rejected.push(`${file.name} (${data.error || 'failed'})`);
+      continue;
+    }
+    totalStripped += Number(data.strippedCount || 0);
+    state.index = data.index;
+    setCachedIndex(data.index);
+    setCachedFile(data.relPath, data.content);
+    if (data.updatedAt) {
+      try { localStorage.setItem(`tgt-cache:file-meta:${data.relPath}`, String(data.updatedAt)); } catch {}
+    }
+    imported += 1;
+    lastRelPath = data.relPath;
+  }
+
+  if (imported > 0) {
+    renderSidebar();
+    if (state.currentPath === `__folder__/${chapterFolder}`) {
+      loadChapterFolder(chapterFolder, false, kind === 'qbank' ? 'qbank' : 'notes');
+    } else if (imported === 1 && lastRelPath) {
+      loadFile(lastRelPath, chapterFolder);
+    } else {
+      loadChapterFolder(chapterFolder, true, kind === 'qbank' ? 'qbank' : 'notes');
+    }
+  }
+
+  const notes = [];
+  if (imported > 0) notes.push(`Imported ${imported} file${imported > 1 ? 's' : ''}`);
+  if (totalStripped > 0) notes.push(`blocked ${totalStripped} unsafe script/event item${totalStripped > 1 ? 's' : ''}`);
+  if (rejected.length > 0) notes.push(`rejected: ${rejected[0]}`);
+  showToast(notes.join(' · ') || 'No files imported');
+}
+
+function openImportFlow(chapterOverride = null, kindOverride = 'note') {
+  const targetChapter = chapterOverride || state.currentChapter;
+  if (targetChapter) {
+    importContext.chapter = targetChapter;
+    importContext.kind = kindOverride;
+    if (el.importFileInput) {
+      el.importFileInput.value = '';
+      el.importFileInput.click();
+    }
+    return;
+  }
+  const chapters = state.index?.chapters || [];
+  if (!chapters.length) {
+    showToast('Create a chapter first before importing');
+    return;
+  }
+  if (el.importChapterSelect) {
+    el.importChapterSelect.innerHTML = chapters
+      .map((c) => `<option value="${escapeHtml(c.folder)}">Ch ${escapeHtml(c.id)} — ${escapeHtml(c.title)}</option>`)
+      .join('');
+  }
+  if (el.importKindSelect) el.importKindSelect.value = kindOverride;
+  if (el.importModal) el.importModal.classList.remove('hidden');
+}
+
+if (el.closeImportModalBtn) el.closeImportModalBtn.onclick = () => el.importModal?.classList.add('hidden');
+if (el.cancelImportModalBtn) el.cancelImportModalBtn.onclick = () => el.importModal?.classList.add('hidden');
+if (el.importForm) {
+  el.importForm.onsubmit = (e) => {
+    e.preventDefault();
+    importContext.chapter = el.importChapterSelect?.value || null;
+    importContext.kind = el.importKindSelect?.value || 'note';
+    el.importModal?.classList.add('hidden');
+    if (el.importFileInput) {
+      el.importFileInput.value = '';
+      el.importFileInput.click();
+    }
+  };
+}
+if (el.importFileInput) {
+  el.importFileInput.onchange = async (e) => {
+    const files = e.target.files;
+    if (files && files.length) {
+      await processImportedFiles(files, importContext.chapter, importContext.kind);
+    }
+    el.importFileInput.value = '';
+  };
+}
 
 if (el.addPatternBtn) {
   el.addPatternBtn.onclick = () => {
@@ -2572,19 +3187,18 @@ function renderHome() {
           const topicCount = ch.topics.length;
 
           return `
-            <div class="chapter-card">
-              <button class="chapter-card-main" data-open-folder="${escapeHtml(ch.folder)}">
-                <div class="chapter-card-top">
-                  <span class="chapter-badge">Ch ${escapeHtml(ch.id)}</span>
+            <div class="chapter-card" data-open-folder="${escapeHtml(ch.folder)}" role="button" tabindex="0">
+              <div class="chapter-card-main">
+                <div class="chapter-card-head">
+                  <div class="chapter-card-title">${escapeHtml(ch.title)}</div>
                   <span class="chapter-count">${topicCount} ${topicCount === 1 ? 'file' : 'files'}</span>
                 </div>
-                <div class="chapter-card-title">${escapeHtml(ch.title)}</div>
-              </button>
+              </div>
               <div class="chapter-card-links">
-                <button class="card-link-inline" data-open-index="${escapeHtml(ch.folder)}">Index</button>
-                <button class="card-link-inline" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
-                ${compactTopic ? `<button class="card-link-inline" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
-                ${qbankTopic ? `<button class="card-link-inline" data-open-qbank="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
+                <button type="button" class="card-link-inline" data-open-index="${escapeHtml(ch.folder)}">Index</button>
+                <button type="button" class="card-link-inline" data-open-tricks="${escapeHtml(ch.folder)}">Tricks</button>
+                ${compactTopic ? `<button type="button" class="card-link-inline" data-open-file="${escapeHtml(compactTopic.relPath)}" data-chapter="${escapeHtml(ch.folder)}">Compact</button>` : ''}
+                ${qbankTopic ? `<button type="button" class="card-link-inline" data-open-qbank="${escapeHtml(ch.folder)}">Q-Bank</button>` : ''}
               </div>
             </div>
           `;
@@ -2637,7 +3251,8 @@ function renderHome() {
   `;
 
   el.homeView.querySelectorAll('[data-open-file]').forEach((btn) => {
-    btn.onclick = () => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
       const path = btn.dataset.openFile;
       const ch = btn.dataset.chapter || null;
       if (path) loadFile(path, ch);
@@ -2645,20 +3260,39 @@ function renderHome() {
     };
   });
 
-  el.homeView.querySelectorAll('[data-open-folder]').forEach((btn) => {
-    btn.onclick = () => loadChapterFolder(btn.dataset.openFolder);
+  el.homeView.querySelectorAll('[data-open-folder]').forEach((card) => {
+    card.onclick = (e) => {
+      if (e.target.closest('.card-link-inline')) return;
+      loadChapterFolder(card.dataset.openFolder);
+    };
+    card.onkeydown = (e) => {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        loadChapterFolder(card.dataset.openFolder);
+      }
+    };
   });
 
   el.homeView.querySelectorAll('[data-open-index]').forEach((btn) => {
-    btn.onclick = () => loadChapterIndex(btn.dataset.openIndex);
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      loadChapterIndex(btn.dataset.openIndex);
+    };
   });
 
   el.homeView.querySelectorAll('[data-open-tricks]').forEach((btn) => {
-    btn.onclick = () => loadChapterTricks(btn.dataset.openTricks);
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      loadChapterTricks(btn.dataset.openTricks);
+    };
   });
 
   el.homeView.querySelectorAll('[data-open-qbank]').forEach((btn) => {
-    btn.onclick = () => loadChapterQbankHub(btn.dataset.openQbank);
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      loadChapterQbankHub(btn.dataset.openQbank);
+    };
   });
 
   const homeNewBtn = document.getElementById('homeNewChapterBtn');
@@ -2700,7 +3334,8 @@ function renderHome() {
   });
 }
 
-function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes') {
+function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes', restoreScroll = false) {
+  saveCurrentScrollPosition();
   const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
   if (!ch) return;
 
@@ -2732,7 +3367,7 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes')
     const metaLabel = isQbankTab
       ? `${qCount} ${qCount === 1 ? 'question' : 'questions'}`
       : `${subCount} ${subCount === 1 ? 'section' : 'sections'}`;
-    const cleanTitle = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim();
+    const cleanTitle = t.title.replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title;
     return `
       <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
@@ -2742,6 +3377,8 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes')
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
             </button>
             <div class="folder-item-menu hidden">
+              <button type="button" class="more-item" data-export-md-rel="${escapeHtml(t.relPath)}">Export (.md)</button>
+              <button type="button" class="more-item" data-export-html-rel="${escapeHtml(t.relPath)}">Export (.html)</button>
               <button type="button" class="more-item" data-rename-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}">Rename</button>
               <button type="button" class="more-item more-item-danger" data-delete-rel="${escapeHtml(t.relPath)}" data-title="${escapeHtml(cleanTitle)}">Delete</button>
             </div>
@@ -2764,8 +3401,8 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes')
         <h1>${escapeHtml(ch.title)}</h1>
       </div>
       <div class="folder-header-actions folder-header-actions-right">
-        <button class="btn btn-ghost" id="folderIndexBtn">Map</button>
-        <button class="btn btn-ghost" id="folderTricksBtn">Tricks</button>
+        <button type="button" class="btn folder-pill-btn" id="folderIndexBtn">Map</button>
+        <button type="button" class="btn folder-pill-btn" id="folderTricksBtn">Tricks</button>
       </div>
     </div>
     <div class="folder-tabs-row">
@@ -2809,6 +3446,21 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes')
   });
   document.addEventListener('click', () => {
     el.readerView?.querySelectorAll('.folder-item-menu').forEach((m) => m.classList.add('hidden'));
+    document.getElementById('folderExportMenu')?.classList.add('hidden');
+  });
+  el.readerView.querySelectorAll('[data-export-md-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      el.readerView.querySelectorAll('.folder-item-menu').forEach((m) => m.classList.add('hidden'));
+      exportSingleMarkdown(btn.dataset.exportMdRel);
+    };
+  });
+  el.readerView.querySelectorAll('[data-export-html-rel]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      el.readerView.querySelectorAll('.folder-item-menu').forEach((m) => m.classList.add('hidden'));
+      exportSingleHtml(btn.dataset.exportHtmlRel);
+    };
   });
   el.readerView.querySelectorAll('[data-rename-rel]').forEach((btn) => {
     btn.onclick = (e) => {
@@ -2892,10 +3544,11 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes')
 
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
-async function loadChapterQbankHub(chapterFolder, pushHash = true) {
+async function loadChapterQbankHub(chapterFolder, pushHash = true, restoreScroll = false) {
+  saveCurrentScrollPosition();
   const ch = state.index?.chapters.find((c) => c.folder === chapterFolder);
   if (!ch) return;
 
@@ -2921,7 +3574,7 @@ async function loadChapterQbankHub(chapterFolder, pushHash = true) {
   const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
   const filesHtml = qbFiles.map((t) => {
     const qCount = typeof t.questionCount === 'number' ? t.questionCount : 0;
-    const cleanTitle = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim();
+    const cleanTitle = t.title.replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title;
     return `
       <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
@@ -3069,17 +3722,18 @@ async function loadChapterQbankHub(chapterFolder, pushHash = true) {
 
   setSubpageBar({
     title: `${ch.title} — Question Banks`,
-    onBack: () => loadChapterFolder(ch.folder, true, 'qbank'),
+    onBack: () => loadChapterFolder(ch.folder, true, 'qbank', true),
     showFlash: false,
     showEdit: false,
     showPrint: true,
   });
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
-function showHome(pushHash = true) {
+function showHome(pushHash = true, restoreScroll = false) {
+  saveCurrentScrollPosition();
   state.view = 'home';
   state.currentPath = null;
   state.currentChapter = null;
@@ -3100,7 +3754,7 @@ function showHome(pushHash = true) {
   renderHome();
   renderSidebar();
   updateMobileNavState();
-  resetContentScroll();
+  applyScrollPolicy({ restoreScroll });
 }
 
 if (el.homeBtn) {
@@ -3119,30 +3773,30 @@ if (el.brandHomeBtn) {
   };
 }
 
-async function routeFromHash() {
+async function routeFromHash(restoreScroll = false) {
   const h = window.location.hash || '';
   if (h.startsWith('#file=')) {
     const rel = decodeURIComponent(h.slice(6));
     if (rel) {
-      await loadFile(rel, null, null, false);
+      await loadFile(rel, null, null, false, false, restoreScroll);
       return;
     }
   }
   if (h.startsWith('#folder=')) {
     const folder = decodeURIComponent(h.slice(8));
     if (folder) {
-      loadChapterFolder(folder, false);
+      loadChapterFolder(folder, false, 'notes', restoreScroll);
       return;
     }
   }
   if (h.startsWith('#qbank=')) {
     const folder = decodeURIComponent(h.slice(7));
     if (folder) {
-      await loadChapterQbankHub(folder, false);
+      await loadChapterQbankHub(folder, false, restoreScroll);
       return;
     }
   }
-  showHome(false);
+  showHome(false, restoreScroll);
 }
 
 let ignoreNextHashChange = false;
@@ -3157,7 +3811,7 @@ window.addEventListener('hashchange', () => {
     ignoreNextHashChange = false;
     return;
   }
-  routeFromHash();
+  routeFromHash(true);
 });
 
 let lastVersionCheckAt = 0;
@@ -3193,8 +3847,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') checkForUpdates(false);
 });
 
-async function init() {
-  applyTheme(localStorage.getItem('tgt-theme') || 'light');
+async function startNotebookApp() {
+  const gate = document.getElementById('authGate');
+  const shell = document.getElementById('appShell');
+  if (gate) gate.classList.add('hidden');
+  if (shell) shell.classList.remove('hidden');
+
   const cached = getCachedIndex();
   if (cached && Array.isArray(cached.chapters)) {
     state.index = cached;
@@ -3209,6 +3867,91 @@ async function init() {
     renderSidebar();
     populateModalSelectors();
     await routeFromHash();
+  }
+}
+
+function showAuthGate() {
+  const gate = document.getElementById('authGate');
+  const shell = document.getElementById('appShell');
+  const passInput = document.getElementById('authPassInput');
+  const errEl = document.getElementById('authError');
+  if (shell) shell.classList.add('hidden');
+  if (gate) gate.classList.remove('hidden');
+  if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+  if (passInput) {
+    passInput.value = '';
+    setTimeout(() => passInput.focus(), 50);
+  }
+}
+
+function wireAuthGate() {
+  const form = document.getElementById('authForm');
+  const passInput = document.getElementById('authPassInput');
+  const eyeBtn = document.getElementById('authEyeBtn');
+  const errEl = document.getElementById('authError');
+  const submitBtn = document.getElementById('authSubmitBtn');
+  const lockBtn = document.getElementById('menuLockBtn');
+
+  if (eyeBtn && passInput) {
+    eyeBtn.onclick = () => {
+      passInput.type = passInput.type === 'password' ? 'text' : 'password';
+      passInput.focus();
+    };
+  }
+  if (form && passInput) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (errEl) errEl.classList.add('hidden');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: passInput.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (errEl) {
+            errEl.textContent = data.error || 'Incorrect passcode';
+            errEl.classList.remove('hidden');
+          }
+          passInput.select();
+          return;
+        }
+        await startNotebookApp();
+      } catch {
+        if (errEl) {
+          errEl.textContent = 'Connection error — please try again';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    };
+  }
+  if (lockBtn) {
+    lockBtn.onclick = async () => {
+      el.moreMenu?.classList.add('hidden');
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+      showAuthGate();
+      showToast('Notebook locked');
+    };
+  }
+}
+
+async function init() {
+  applyTheme(localStorage.getItem('tgt-theme') || 'light');
+  wireAuthGate();
+  try {
+    const res = await fetch('/api/auth/status');
+    const data = await res.json();
+    if (data && data.authenticated) {
+      await startNotebookApp();
+    } else {
+      showAuthGate();
+    }
+  } catch {
+    showAuthGate();
   }
 }
 

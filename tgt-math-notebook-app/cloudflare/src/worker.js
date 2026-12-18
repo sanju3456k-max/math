@@ -8,6 +8,47 @@ function json(data, status = 200, extraHeaders = {}) {
   });
 }
 
+function parseCookies(cookieHeader = '') {
+  const out = {};
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0) out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+async function hmacHex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function safeEqualStr(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function isAuthedRequest(request, env) {
+  const pass = env.NOTEBOOK_PASSCODE || '... ...';
+  const secret = env.NOTEBOOK_AUTH_SECRET || `tgt-notebook:${pass}`;
+  const cookies = parseCookies(request.headers.get('Cookie') || '');
+  const token = cookies.tgt_auth || '';
+  if (!token.includes('.')) return false;
+  const [expStr, sig] = token.split('.');
+  const expMs = Number(expStr);
+  if (!Number.isFinite(expMs) || expMs < Date.now() || !sig) return false;
+  const expected = await hmacHex(secret, expStr);
+  return safeEqualStr(sig, expected);
+}
+
 function extractTags(content) {
   const matches = content.match(/#[a-zA-Z0-9_-]+/g) || [];
   return [...new Set(matches)];
@@ -37,6 +78,35 @@ function slugify(text) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 48);
+}
+
+/** Reject binary payloads and strip dangerous scripts, embeds, event handlers, and JS URIs. */
+function sanitizeNotebookContent(raw) {
+  const text = String(raw ?? '');
+  if (new TextEncoder().encode(text).length > 2 * 1024 * 1024) {
+    return { error: 'File exceeds 2 MB safety limit', status: 400 };
+  }
+  if (text.includes('\u0000') || /^(MZ\x90\x00|\x7fELF)/.test(text)) {
+    return { error: 'Binary or executable content is not allowed', status: 400 };
+  }
+  let stripped = 0;
+  const countReplace = (str, re, rep = '') =>
+    str.replace(re, () => {
+      stripped += 1;
+      return rep;
+    });
+  let clean = text;
+  clean = countReplace(clean, /<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  clean = countReplace(clean, /<\/?script\b[^>]*>/gi, '');
+  clean = countReplace(clean, /<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '');
+  clean = countReplace(clean, /<object\b[^>]*>[\s\S]*?<\/object>/gi, '');
+  clean = countReplace(clean, /<applet\b[^>]*>[\s\S]*?<\/applet>/gi, '');
+  clean = countReplace(clean, /<\/?(?:iframe|object|embed|applet|base|foreignObject)\b[^>]*>/gi, '');
+  clean = countReplace(clean, /<meta\b[^>]*http-equiv\s*=[^>]*>/gi, '');
+  clean = countReplace(clean, /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  clean = countReplace(clean, /(href|src|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html)[^"']*\2/gi, '$1="#"');
+  clean = countReplace(clean, /\(\s*(?:javascript|vbscript|data:text\/html):[^)]*\)/gi, '(#blocked)');
+  return { content: clean, stripped };
 }
 
 async function buildIndexFromD1(db) {
@@ -130,6 +200,38 @@ export default {
 
     if (pathname === '/health') {
       return json({ ok: true, runtime: 'cloudflare-worker' });
+    }
+
+    if (pathname === '/api/auth/status' && request.method === 'GET') {
+      const authenticated = await isAuthedRequest(request, env);
+      return json({ authenticated }, 200, { 'Cache-Control': 'no-store' });
+    }
+
+    if (pathname === '/api/auth/unlock' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const pass = env.NOTEBOOK_PASSCODE || '... ...';
+      const secret = env.NOTEBOOK_AUTH_SECRET || `tgt-notebook:${pass}`;
+      if (!safeEqualStr(String(body.passcode ?? ''), pass)) {
+        return json({ ok: false, error: 'Incorrect passcode' }, 401);
+      }
+      const expMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+      const sig = await hmacHex(secret, String(expMs));
+      const token = `${expMs}.${sig}`;
+      const secureAttr = url.protocol === 'https:' ? '; Secure' : '';
+      return json({ ok: true }, 200, {
+        'Set-Cookie': `tgt_auth=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${secureAttr}`,
+      });
+    }
+
+    if (pathname === '/api/auth/logout' && request.method === 'POST') {
+      const secureAttr = url.protocol === 'https:' ? '; Secure' : '';
+      return json({ ok: true }, 200, {
+        'Set-Cookie': `tgt_auth=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secureAttr}`,
+      });
+    }
+
+    if ((pathname.startsWith('/api/') || pathname.startsWith('/notebook-assets/')) && !(await isAuthedRequest(request, env))) {
+      return json({ error: 'Locked', locked: true }, 401, { 'Cache-Control': 'no-store' });
     }
 
     if (pathname === '/api/version' && request.method === 'GET') {
@@ -257,7 +359,9 @@ async function mirrorExternalImages(db, env, relPath, content) {
           }, 409);
         }
       }
-      const { content: finalContent, mirroredCount } = await mirrorExternalImages(db, env, body.path, body.content);
+      const sanitized = sanitizeNotebookContent(body.content);
+      if (sanitized.error) return json({ error: sanitized.error }, sanitized.status || 400);
+      const { content: finalContent, mirroredCount } = await mirrorExternalImages(db, env, body.path, sanitized.content);
       await upsertNote(db, body.path, finalContent);
       const savedRow = await db.prepare('SELECT updated_at FROM notes WHERE path = ?').bind(body.path).first();
       const indexData = await buildIndexFromD1(db);
@@ -266,6 +370,52 @@ async function mirrorExternalImages(db, env, relPath, content) {
         content: finalContent,
         updatedAt: savedRow?.updated_at || '',
         mirroredCount,
+        strippedCount: sanitized.stripped,
+        index: indexData,
+      });
+    }
+
+    if (pathname === '/api/import' && request.method === 'POST') {
+      const body = await request.json();
+      const chapter = String(body.chapter || '').trim();
+      const rawFilename = String(body.filename || 'imported-note.md').trim();
+      const kind = body.kind === 'qbank' ? 'qbank' : 'note';
+      if (!chapter || !/^\d{2}-[a-z0-9-]+$/.test(chapter)) {
+        return json({ error: 'Valid target chapter required' }, 400);
+      }
+      const sanitized = sanitizeNotebookContent(body.content);
+      if (sanitized.error) return json({ error: sanitized.error }, sanitized.status || 400);
+      if (!sanitized.content.trim()) {
+        return json({ error: 'Imported file is empty after sanitization' }, 400);
+      }
+      const { results: existingRows } = await db
+        .prepare('SELECT path FROM notes WHERE chapter = ?')
+        .bind(chapter)
+        .all();
+      const existing = new Set((existingRows || []).map((r) => r.path.split('/').slice(1).join('/')));
+      const baseName = rawFilename.replace(/\.(md|markdown|txt|html|htm)$/i, '');
+      const slug = slugify(baseName) || (kind === 'qbank' ? 'question-bank' : 'imported-note');
+      const nums = Array.from(existing)
+        .filter((f) => /^\d{2}-.*\.md$/.test(f) && !f.startsWith('99-'))
+        .map((f) => parseInt(f.slice(0, 2), 10));
+      const nextNum = nums.length ? Math.max(...nums) + 1 : 1;
+      const prefix = kind === 'qbank' ? '99' : String(nextNum).padStart(2, '0');
+      let candidate = `${prefix}-${slug}.md`;
+      let suffix = 2;
+      while (existing.has(candidate)) {
+        candidate = `${prefix}-${slug}-${suffix}.md`;
+        suffix += 1;
+      }
+      const relPath = `${chapter}/${candidate}`;
+      await upsertNote(db, relPath, sanitized.content);
+      const savedRow = await db.prepare('SELECT updated_at FROM notes WHERE path = ?').bind(relPath).first();
+      const indexData = await buildIndexFromD1(db);
+      return json({
+        ok: true,
+        relPath,
+        content: sanitized.content,
+        updatedAt: savedRow?.updated_at || '',
+        strippedCount: sanitized.stripped,
         index: indexData,
       });
     }
@@ -291,10 +441,9 @@ async function mirrorExternalImages(db, env, relPath, content) {
         const exists = await db.prepare('SELECT path FROM notes WHERE path = ?').bind(newPath).first();
         if (exists) return json({ error: 'A file with that name already exists' }, 409);
       }
-      const h1Prefix = prefixMatch ? `${prefixMatch[1]} — ` : '';
       const updatedContent = /^#\s+.+$/m.test(row.content)
-        ? row.content.replace(/^#\s+.+$/m, `# ${h1Prefix}${newTitle}`)
-        : `# ${h1Prefix}${newTitle}\n\n${row.content}`;
+        ? row.content.replace(/^#\s+.+$/m, `# ${newTitle}`)
+        : `# ${newTitle}\n\n${row.content}`;
       await upsertNote(db, newPath, updatedContent);
       if (newPath !== oldPath) {
         await db.prepare('DELETE FROM notes WHERE path = ?').bind(oldPath).run();
@@ -401,7 +550,7 @@ async function mirrorExternalImages(db, env, relPath, content) {
         }, 0);
         const prefix = String(maxNum + 1).padStart(2, '0');
         relPath = `${chapter}/${prefix}-${slugify(title)}.md`;
-        content = `# ${prefix} — ${title}\n\n> **Chapter:** ${chapter}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
+        content = `# ${title}\n\n> **Chapter:** ${chapter}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
       }
       await upsertNote(db, relPath, content);
       const indexData = await buildIndexFromD1(db);
@@ -417,7 +566,7 @@ async function mirrorExternalImages(db, env, relPath, content) {
       const nextNum = String(maxCh + 1).padStart(2, '0');
       const folder = `${nextNum}-${slugify(title)}`;
       const relPath = `${folder}/01-${slugify(title)}.md`;
-      const content = `# 01 — ${title}\n\n> **Chapter:** ${folder}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
+      const content = `# ${title}\n\n> **Chapter:** ${folder}\n> **Tags:** \`#high-yield\` \`#revise\`\n\n---\n\n## Quick-Recall Table (See X → Do Y)\n\n| Question Trigger (If you see...) | Instant Move (10-sec Formula / Trick) | Tag |\n|---|---|---|\n| *(Add triggers as you study)* | — | — |\n\n---\n\n## Tricks & Shortcuts\n\n### Trick 1: Shortcut Name \`#10sec\`\n- **Rule:** State the 10-second rule or formula here.\n- **Example:** Quick solved example in 1–2 lines.\n`;
       await upsertNote(db, relPath, content);
       const indexData = await buildIndexFromD1(db);
       return json({ ok: true, folder, relPath, index: indexData });
