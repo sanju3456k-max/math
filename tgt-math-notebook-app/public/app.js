@@ -531,7 +531,7 @@ function renderMarkdownInto(container, rawMd, chapterFolder) {
 
       container.innerHTML = `
         <div class="qp-paper">
-          ${introHtml}
+          ${introHtml ? `<div class="qp-intro">${introHtml}</div>` : ''}
           ${controlsHtml}
           <div class="qp-list">${parsedCards.map((c) => c.html).join('')}</div>
           <div class="qp-print-key hidden" id="qpPrintKey"></div>

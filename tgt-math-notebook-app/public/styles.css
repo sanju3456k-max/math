@@ -962,14 +962,14 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 }
 .qp-stmt { flex: 1; min-width: 0; }
 .qp-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-left: 26px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 16px;
+  padding-left: 36px;
   font-size: 0.93rem;
   color: var(--text);
 }
-.qp-opt { display: inline-flex; align-items: baseline; gap: 5px; }
+.qp-opt { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .qp-opt strong { color: var(--heading-2); font-weight: 600; }
 .qp-sol {
   margin: 2px 0 0 26px !important;
@@ -984,7 +984,11 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
 .qp-print-key { display: none; }
 
 @media (max-width: 640px) {
-  .qp-options { padding-left: 0; gap: 6px 16px; }
+  .qp-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 0;
+    gap: 6px 12px;
+  }
   .qp-sol { margin-left: 0 !important; }
   .folder-item { flex-direction: column; align-items: flex-start; }
   .home-hero { padding: 16px; }
@@ -1039,6 +1043,8 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   .markdown-body th, .markdown-body td { padding: 4px 6px !important; border: 0.5pt solid #cbd5e1 !important; word-break: break-word; }
   .markdown-body tr { break-inside: avoid; }
   .trick-card { padding: 8px 10px !important; margin: 8px 0 !important; break-inside: avoid; box-shadow: none !important; }
+  body.is-qbank .qp-paper > :not(.qp-list):not(.qp-print-key),
+  body.is-qbank .markdown-body > :not(.qp-paper),
   body.is-qbank .qp-controls,
   body.is-qbank .qp-sol,
   body.is-qbank .markdown-body blockquote { display: none !important; }
@@ -1061,8 +1067,10 @@ body.drawer-open .main-area { pointer-events: none; user-select: none; }
   body.is-qbank .qp-stem { font-size: 8.5pt !important; line-height: 1.38 !important; gap: 4pt !important; }
   body.is-qbank .qp-num { color: #0f172a !important; }
   body.is-qbank .qp-options {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     padding-left: 16pt !important;
-    gap: 3pt 12pt !important;
+    gap: 3pt 10pt !important;
     font-size: 8.2pt !important;
     margin-top: 3pt !important;
   }
