@@ -236,7 +236,7 @@ export default {
     }
 
     if (pathname === '/api/version' && request.method === 'GET') {
-      const row = await db.prepare('SELECT MAX(updated_at) AS v FROM notes').first();
+      const row = await db.prepare("SELECT MAX(updated_at) AS v FROM notes WHERE path NOT LIKE '__system__/%'").first();
       return json({ version: row?.v || '' }, 200, { 'Cache-Control': 'no-store' });
     }
 
@@ -562,7 +562,7 @@ async function mirrorExternalImages(db, env, relPath, content) {
       const body = await request.json();
       const title = String(body.title || '').trim();
       if (!title) return json({ error: 'Chapter title is required' }, 400);
-      const { results } = await db.prepare('SELECT DISTINCT chapter FROM notes WHERE chapter IS NOT NULL').all();
+      const { results } = await db.prepare("SELECT DISTINCT chapter FROM notes WHERE chapter IS NOT NULL AND chapter != '__system__'").all();
       const maxCh = results.reduce((m, r) => Math.max(m, parseInt(r.chapter.slice(0, 2), 10) || 0), 0);
       const nextNum = String(maxCh + 1).padStart(2, '0');
       const folder = `${nextNum}-${slugify(title)}`;
