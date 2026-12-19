@@ -2456,6 +2456,26 @@ document.addEventListener('click', (e) => {
 
 applyPageZoom(pageZoomPct, false);
 
+// Fix mobile Chromium/Safari stale clip & horizontal scroll after rotation
+let _orientFixTimer = null;
+const handleViewportOrientationChange = () => {
+  if (_orientFixTimer) clearTimeout(_orientFixTimer);
+  _orientFixTimer = setTimeout(() => {
+    if (window.scrollX !== 0 || window.scrollY !== 0) {
+      window.scrollTo(0, 0);
+    }
+    if (el.contentArea) {
+      if (pageZoomPct === 100) el.contentArea.scrollLeft = 0;
+      el.contentArea.style.transform = 'translateZ(0)';
+      requestAnimationFrame(() => {
+        if (el.contentArea) el.contentArea.style.transform = '';
+      });
+    }
+  }, 120);
+};
+window.addEventListener('orientationchange', handleViewportOrientationChange);
+window.addEventListener('resize', handleViewportOrientationChange);
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('tgt-theme', theme);

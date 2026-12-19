@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
-  "name": "tgt-math-notebook",
+  "name": "notes",
   "main": "src/worker.js",
   "compatibility_date": "2025-04-01",
   "assets": {

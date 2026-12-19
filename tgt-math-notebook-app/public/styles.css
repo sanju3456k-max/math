@@ -131,14 +131,14 @@ html, body {
   display: grid;
   grid-template-columns: 300px 1fr;
   width: 100%;
+  max-width: 100%;
   height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   height: 100dvh;
   background: var(--bg);
   padding-bottom: env(safe-area-inset-bottom);
-  overflow: visible;
-  transition: grid-template-columns 0.2s ease;
+  overflow: hidden;
 }
 
 .app-shell.sidebar-collapsed {
@@ -763,7 +763,8 @@ body.drawer-closing .main-area { pointer-events: none; user-select: none; }
 @media (max-width: 767px) {
   .mobile-only { display: inline-flex; align-items: center; justify-content: center; }
   .desktop-only, .desktop-actions { display: none !important; }
-  .app-shell { grid-template-columns: 1fr; }
+  .app-shell { grid-template-columns: minmax(0, 1fr) !important; }
+  .main-area { width: 100%; max-width: 100%; min-width: 0; }
   .sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; width: min(85vw, 310px);
     transform: translateX(-100%); transition: transform 0.22s ease;
@@ -778,7 +779,7 @@ body.drawer-closing .main-area { pointer-events: none; user-select: none; }
   .btn { min-height: 36px; padding: 6px 12px; font-size: 0.82rem; white-space: nowrap; flex-shrink: 0; }
   .icon-btn { width: 36px; height: 36px; min-height: 36px; padding: 0; flex-shrink: 0; }
   .chapter-btn, .topic-btn { min-height: 36px; }
-  .content-area { padding: 14px 14px 36px; }
+  .content-area { padding: 14px 14px 36px; scrollbar-gutter: auto; }
   .content-area.editing-mode { padding: 8px; }
   .editor-split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
   .editor-split textarea { min-height: 0; height: 100%; }
