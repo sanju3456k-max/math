@@ -1605,7 +1605,7 @@ body.drawer-closing .main-area { pointer-events: none; user-select: none; }
     box-shadow: none !important;
     background: #ffffff !important;
   }
-  #readerView { zoom: 1 !important; }
+  #homeView, #readerView { zoom: 1 !important; }
   .content-area { padding: 2mm 4mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
   .markdown-body { max-width: 100% !important; width: 100% !important; font-size: 9.5pt !important; line-height: 1.45 !important; margin: 0 !important; color: #0f172a !important; }
   .markdown-body h1 { font-size: 14pt !important; margin: 0 0 8px !important; padding-bottom: 4px !important; color: #0369a1 !important; }

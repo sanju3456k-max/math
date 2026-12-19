@@ -2435,9 +2435,9 @@ function syncZoomUI() {
 
 function applyPageZoom(nextPct, persist = true) {
   pageZoomPct = ZOOM_STEPS.includes(nextPct) ? nextPct : 100;
-  if (el.readerView) {
-    el.readerView.style.zoom = pageZoomPct === 100 ? '' : String(pageZoomPct / 100);
-  }
+  const zoomVal = pageZoomPct === 100 ? '' : String(pageZoomPct / 100);
+  if (el.readerView) el.readerView.style.zoom = zoomVal;
+  if (el.homeView) el.homeView.style.zoom = zoomVal;
   if (persist) {
     try { localStorage.setItem('tgt-page-zoom', String(pageZoomPct)); } catch {}
   }
