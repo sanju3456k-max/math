@@ -2358,7 +2358,7 @@ function updateModalTopics() {
   for (const t of list) {
     const opt = document.createElement('option');
     opt.value = t.relPath;
-    opt.textContent = t.isQuestionBank ? '📝 Question Bank (99-question-bank.md)' : t.title;
+    opt.textContent = t.isQuestionBank ? `📝 ${t.title.replace(/\.md$/i, '')}` : t.title.replace(/\.md$/i, '');
     el.modalTopic.appendChild(opt);
   }
   if (state.currentPath && list.some((t) => t.relPath === state.currentPath)) {
@@ -3687,7 +3687,7 @@ function loadChapterFolder(chapterFolder, pushHash = true, initialTab = 'notes',
     const metaLabel = isQbankTab
       ? `${qCount} ${qCount === 1 ? 'question' : 'questions'}`
       : `${subCount} ${subCount === 1 ? 'section' : 'sections'}`;
-    const cleanTitle = t.title.replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title;
+    const cleanTitle = t.title.replace(/\.md$/i, '').replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title.replace(/\.md$/i, '');
     return `
       <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
@@ -3897,7 +3897,7 @@ async function loadChapterQbankHub(chapterFolder, pushHash = true, restoreScroll
   const qbFiles = ch.topics.filter((t) => t.isQuestionBank);
   const filesHtml = qbFiles.map((t) => {
     const qCount = typeof t.questionCount === 'number' ? t.questionCount : 0;
-    const cleanTitle = t.title.replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title;
+    const cleanTitle = t.title.replace(/\.md$/i, '').replace(/^(?:Chapter\s+\d+:\s*|\d{1,3}\s*[—–\-.:]\s*)/i, '').trim() || t.title.replace(/\.md$/i, '');
     return `
       <div class="folder-item" data-rel="${escapeHtml(t.relPath)}" role="button" tabindex="0">
         <div class="folder-item-top">
@@ -4018,7 +4018,7 @@ async function loadChapterQbankHub(chapterFolder, pushHash = true, restoreScroll
               .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
               .map((b) => b.trim())
               .filter((b) => b && /(?:^|\n)\s*A[):]\s+/m.test(b));
-            const label = t.title.replace(/^Chapter\s+\d+:\s*/i, '').trim() || t.file;
+            const label = t.title.replace(/\.md$/i, '').replace(/^Chapter\s+\d+:\s*/i, '').trim() || t.file.replace(/\.md$/i, '');
             for (const blk of blocks) {
               allBlocks.push(`__FILE__: ${label}\n${blk}`);
             }
@@ -4573,9 +4573,9 @@ async function loadTestAnalyticsView(filterChapter = null, pushHash = true, rest
           let title = gKey;
           let subtitle = '';
           if (groupMode === 'file') {
-            title = first?.fileTitle || first?.file || gKey;
+            title = first?.fileTitle || String(first?.file || gKey).replace(/\.md$/i, '');
             const subSet = new Set(list.map((x) => x.subtopic).filter(Boolean));
-            subtitle = `${first?.file || ''} · ${subSet.size} Subtopic${subSet.size === 1 ? '' : 's'}`;
+            subtitle = `${subSet.size} Subtopic${subSet.size === 1 ? '' : 's'}`;
           } else {
             title = gKey;
             const fileLabels = [...new Set(list.map((x) => x.fileTitle || x.file).filter(Boolean))];
@@ -4732,7 +4732,7 @@ async function loadTestAnalyticsView(filterChapter = null, pushHash = true, rest
           return `
             <div class="qp-item ana-qp-card">
               <div class="ana-mistake-head" style="margin-bottom:8px;">
-                <span class="ana-topic-ch">${escapeHtml(q.subtopic)} · ${escapeHtml(q.file)}</span>
+                <span class="ana-topic-ch">${escapeHtml(q.subtopic)} · ${escapeHtml(q.fileTitle || String(q.file || '').replace(/\.md$/i, ''))}</span>
                 <div class="ana-mistake-badges">
                   ${badge}
                   ${isMarked ? '<span class="ana-mark-pill">Marked</span>' : ''}

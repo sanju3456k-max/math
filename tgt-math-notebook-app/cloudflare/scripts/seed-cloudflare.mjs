@@ -10,6 +10,22 @@ function sqlEscape(str) {
   return "'" + String(str).replace(/'/g, "''") + "'";
 }
 
+function extractTitle(content, file) {
+  const h1 = String(content || '').match(/^#\s+(.+)$/m);
+  if (h1) return h1[1].trim();
+  const tMeta = String(content || '').match(/^Title:\s*(.+)$/im);
+  if (tMeta) return tMeta[1].trim();
+  return String(file || '').replace(/\.md$/i, '').replace(/^\d+[-_]+/, '').replace(/[-_]+/g, ' ').trim() || String(file || '');
+}
+
+function countQuestions(content) {
+  return String(content || '')
+    .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
+    .map((b) => b.trim())
+    .filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b) && /(?:^|\n)\s*A[):]\s+/m.test(b))
+    .length;
+}
+
 function extractTags(content) {
   const matches = content.match(/#[a-zA-Z0-9_-]+/g) || [];
   return [...new Set(matches)];
@@ -65,12 +81,12 @@ async function main() {
       if (f.isFile() && f.name.endsWith('.md')) {
         const relPath = `${dir.name}/${f.name}`;
         const content = await fs.readFile(path.join(chPath, f.name), 'utf-8');
-        const titleMatch = content.match(/^#\s+(.+)$/m);
-        const title = titleMatch ? titleMatch[1].trim() : f.name;
+        const title = extractTitle(content, f.name);
         const isFlash = f.name.startsWith('00-') ? 1 : 0;
         const isQbank = (f.name === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(f.name)) ? 1 : 0;
+        const questionCount = isQbank ? countQuestions(content) : 0;
         statements.push(
-          `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, tags, headings, content, updated_at) VALUES (${sqlEscape(relPath)}, ${sqlEscape(dir.name)}, ${sqlEscape(title)}, ${isFlash}, ${isQbank}, ${sqlEscape(JSON.stringify(extractTags(content)))}, ${sqlEscape(JSON.stringify(extractHeadings(content)))}, ${sqlEscape(content)}, ${sqlEscape(now)}) ON CONFLICT(path) DO UPDATE SET chapter=excluded.chapter, title=excluded.title, is_flash=excluded.is_flash, is_qbank=excluded.is_qbank, tags=excluded.tags, headings=excluded.headings, content=excluded.content, updated_at=excluded.updated_at;`
+          `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, question_count, tags, headings, content, updated_at) VALUES (${sqlEscape(relPath)}, ${sqlEscape(dir.name)}, ${sqlEscape(title)}, ${isFlash}, ${isQbank}, ${questionCount}, ${sqlEscape(JSON.stringify(extractTags(content)))}, ${sqlEscape(JSON.stringify(extractHeadings(content)))}, ${sqlEscape(content)}, ${sqlEscape(now)}) ON CONFLICT(path) DO UPDATE SET chapter=excluded.chapter, title=excluded.title, is_flash=excluded.is_flash, is_qbank=excluded.is_qbank, question_count=excluded.question_count, tags=excluded.tags, headings=excluded.headings, content=excluded.content, updated_at=excluded.updated_at;`
         );
         noteCount++;
       }

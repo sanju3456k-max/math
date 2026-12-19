@@ -109,9 +109,25 @@ function sanitizeNotebookContent(raw) {
   return { content: clean, stripped };
 }
 
+function extractTitle(content, file) {
+  const h1 = String(content || '').match(/^#\s+(.+)$/m);
+  if (h1) return h1[1].trim();
+  const tMeta = String(content || '').match(/^Title:\s*(.+)$/im);
+  if (tMeta) return tMeta[1].trim();
+  return String(file || '').replace(/\.md$/i, '').replace(/^\d+[-_]+/, '').replace(/[-_]+/g, ' ').trim() || String(file || '');
+}
+
+function countQuestions(content) {
+  return String(content || '')
+    .split(/\n\s*---+\s*\n|\n(?=\s*Q(?:uestion)?\s*\d+\s*(?:[:.\-]|\s*$))/im)
+    .map((b) => b.trim())
+    .filter((b) => /^(?:Q(?:uestion)?\s*\d+|Question\s*:)/im.test(b) && /(?:^|\n)\s*A[):]\s+/m.test(b))
+    .length;
+}
+
 async function buildIndexFromD1(db) {
   const { results } = await db
-    .prepare('SELECT path, chapter, title, is_flash, is_qbank, tags, headings, updated_at FROM notes ORDER BY path ASC')
+    .prepare('SELECT path, chapter, title, is_flash, is_qbank, question_count, tags, headings, updated_at FROM notes ORDER BY path ASC')
     .all();
 
   const chapterMap = new Map();
@@ -146,6 +162,7 @@ async function buildIndexFromD1(db) {
       title: row.title,
       isFlashTable: Boolean(row.is_flash),
       isQuestionBank: Boolean(row.is_qbank),
+      questionCount: Number(row.question_count || 0),
       tags,
       headings,
       updatedAt: row.updated_at || '',
@@ -167,29 +184,30 @@ async function buildIndexFromD1(db) {
 async function upsertNote(db, relPath, content) {
   const chapter = relPath.includes('/') ? relPath.split('/')[0] : null;
   const file = relPath.includes('/') ? relPath.split('/').slice(1).join('/') : relPath;
-  const titleMatch = content.match(/^#\s+(.+)$/m);
-  const title = titleMatch ? titleMatch[1].trim() : file;
+  const title = extractTitle(content, file);
   const isFlash = file.startsWith('00-') ? 1 : 0;
   const isQbank = (file === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(file)) ? 1 : 0;
+  const questionCount = isQbank ? countQuestions(content) : 0;
   const tags = JSON.stringify(extractTags(content));
   const headings = JSON.stringify(extractHeadings(content));
   const now = new Date().toISOString();
 
   await db
     .prepare(
-      `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, tags, headings, content, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, question_count, tags, headings, content, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(path) DO UPDATE SET
          chapter = excluded.chapter,
          title = excluded.title,
          is_flash = excluded.is_flash,
          is_qbank = excluded.is_qbank,
+         question_count = excluded.question_count,
          tags = excluded.tags,
          headings = excluded.headings,
          content = excluded.content,
          updated_at = excluded.updated_at`
     )
-    .bind(relPath, chapter, title, isFlash, isQbank, tags, headings, content, now)
+    .bind(relPath, chapter, title, isFlash, isQbank, questionCount, tags, headings, content, now)
     .run();
 }
 
