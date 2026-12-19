@@ -68,7 +68,7 @@ async function main() {
         const titleMatch = content.match(/^#\s+(.+)$/m);
         const title = titleMatch ? titleMatch[1].trim() : f.name;
         const isFlash = f.name.startsWith('00-') ? 1 : 0;
-        const isQbank = f.name === '99-question-bank.md' ? 1 : 0;
+        const isQbank = (f.name === '99-question-bank.md' || /question-bank|qbank|mock-test/i.test(f.name)) ? 1 : 0;
         statements.push(
           `INSERT INTO notes (path, chapter, title, is_flash, is_qbank, tags, headings, content, updated_at) VALUES (${sqlEscape(relPath)}, ${sqlEscape(dir.name)}, ${sqlEscape(title)}, ${isFlash}, ${isQbank}, ${sqlEscape(JSON.stringify(extractTags(content)))}, ${sqlEscape(JSON.stringify(extractHeadings(content)))}, ${sqlEscape(content)}, ${sqlEscape(now)}) ON CONFLICT(path) DO UPDATE SET chapter=excluded.chapter, title=excluded.title, is_flash=excluded.is_flash, is_qbank=excluded.is_qbank, tags=excluded.tags, headings=excluded.headings, content=excluded.content, updated_at=excluded.updated_at;`
         );
@@ -86,9 +86,22 @@ async function main() {
         if (!mime) continue;
         const buf = await fs.readFile(path.join(assetsDir, a.name));
         const key = `${dir.name}/assets/${a.name}`;
-        statements.push(
-          `INSERT INTO assets (key, mime, data_base64, updated_at) VALUES (${sqlEscape(key)}, ${sqlEscape(mime)}, ${sqlEscape(buf.toString('base64'))}, ${sqlEscape(now)}) ON CONFLICT(key) DO UPDATE SET mime=excluded.mime, data_base64=excluded.data_base64, updated_at=excluded.updated_at;`
-        );
+        const b64 = buf.toString('base64');
+        const CHUNK = 40000;
+        if (b64.length <= CHUNK) {
+          statements.push(
+            `INSERT INTO assets (key, mime, data_base64, updated_at) VALUES (${sqlEscape(key)}, ${sqlEscape(mime)}, ${sqlEscape(b64)}, ${sqlEscape(now)}) ON CONFLICT(key) DO UPDATE SET mime=excluded.mime, data_base64=excluded.data_base64, updated_at=excluded.updated_at;`
+          );
+        } else {
+          statements.push(
+            `INSERT INTO assets (key, mime, data_base64, updated_at) VALUES (${sqlEscape(key)}, ${sqlEscape(mime)}, ${sqlEscape(b64.slice(0, CHUNK))}, ${sqlEscape(now)}) ON CONFLICT(key) DO UPDATE SET mime=excluded.mime, data_base64=excluded.data_base64, updated_at=excluded.updated_at;`
+          );
+          for (let off = CHUNK; off < b64.length; off += CHUNK) {
+            statements.push(
+              `UPDATE assets SET data_base64 = data_base64 || ${sqlEscape(b64.slice(off, off + CHUNK))} WHERE key = ${sqlEscape(key)};`
+            );
+          }
+        }
         assetCount++;
       }
     } catch {}
